@@ -1,2 +1,57 @@
 # vertique-ui
-Composable Web Components, design tokens and application shell for Vertique
+
+Composable web components, design tokens and an application shell. Plain custom elements built on Lit, themed with CSS custom
+properties, served from npm or from a Java classpath. No framework required.
+
+| Package | Gives you |
+| --- | --- |
+| `@vertique/ui-core` (+ `/transport`) | The context a host hands to elements, locale, views, the HTTP transport, and the Java `UiAssets` loader |
+| `@vertique/ui-design` | Tokens, `theme.css` (light, dark, brandable) and icons |
+| `@vertique/ui-components` | `UiElement`, shared styles, `confirmAction`: the base for your own elements |
+| `@vertique/ui-forms` | `registerForm()` → `<vertique-form>`, a validated form from a JSON Schema |
+| `@vertique/ui-table` | `registerTable()` → `<vertique-table>`, a table whose order and paging the server owns |
+| `@vertique/ui-console` | `registerConsole()` → `<vertique-console>`, the application shell |
+
+Importing a package registers nothing. You call each `register…()` once.
+
+## See it
+
+```sh
+pnpm install
+pnpm build            # compile the six workspace packages first
+pnpm storybook        # every element in every state, with theme, language and direction controls
+pnpm --filter @vertique/example dev    # a small runnable application
+```
+
+- **[Catalogue](catalogue/README.md):** the Storybook. Start at *Start here*.
+- **[Standalone example](examples/standalone/README.md):** a shop-returns console with a list, a detail, a form, roles, themes and
+  languages, running against an in-memory server. It uses only the public package names.
+
+## Learn it
+
+[docs/README.md](docs/README.md) has two routes:
+
+- **Use** the packages: [first application](docs/use/1-first-application.md), [forms and tables](docs/use/2-forms-and-tables.md),
+  [session, access and language](docs/use/3-session-access-language.md), [serve from Java](docs/use/4-serve-from-java.md),
+  [theme and brand](docs/use/5-theme-and-brand.md).
+- **Build** your own: [a view](docs/build/1-first-view.md), [a component module](docs/build/2-component-module.md),
+  [test, document and ship](docs/build/3-test-document-ship.md).
+
+Each package's `module.md` (under `src/main/resources/META-INF/vertique/`) is its short reference.
+
+## Work on it
+
+```sh
+pnpm build              # packages, declarations and classpath packs
+pnpm typecheck && pnpm test
+pnpm test:examples      # catalogue and example type checks and tests
+pnpm pack:foundation    # one tarball per package
+pnpm test:consumer      # install the tarballs into an empty project and build it
+pnpm test:browser       # browser specifications
+```
+
+Needs Node 24.15 or later and pnpm 10.34.10. The Java modules build with `./mvnw`; they serve the packs the frontend build produced.
+
+## Status
+
+Alpha, version `0.1.0`. The packages are not yet published; build them from this repository.

@@ -1,0 +1,112 @@
+# Use 2 · Forms and tables
+
+**Goal:** a generated form that returns the exact value, and a table that shows exactly the rows your server ordered.
+
+Both elements follow the same rule: **they edit or show data, and your application owns the rest.** The form does not submit;
+the table does not sort, filter or page. Your client sends the requests and the server owns queries, order and cursors.
+
+The code below is [`open-return.ts`](../../examples/standalone/src/open-return.ts) and
+[`returns-element.ts`](../../examples/standalone/src/returns-element.ts). The catalogue shows
+[every state of the form](../../catalogue/stories/forms.stories.ts) and [of the table](../../catalogue/stories/table.stories.ts).
+
+## The form: `<vertique-form>`
+
+```ts
+import { registerForm } from '@vertique/ui-forms'
+registerForm()
+
+const form = document.createElement('vertique-form')
+form.context = context
+form.schema = {
+  type: 'object',
+  required: ['customer', 'amount'],
+  properties: {
+    customer: { type: 'string', title: 'Customer', minLength: 1, maxLength: 80 },
+    amount: { type: 'string', format: 'decimal', title: 'Refund amount' },
+    currency: { type: 'string', title: 'Currency', enum: ['EUR', 'USD', 'SEK'] }
+  }
+}
+form.hints = { '/amount': { placeholder: '24.90', order: 2 } }
+```
+
+| Property | Meaning |
+| --- | --- |
+| `schema` | The JSON Schema of the value. A supported subset is rendered; anything outside it is explained and blocks submission |
+| `values` | Prefill. A change starts a new draft |
+| `hints` | Display only, keyed by JSON Pointer: `label`, `description`, `placeholder`, `group`, `order`, `widget`. Hints never change validation |
+| `issues` | Field problems from your server, shown beside their fields |
+| `disabled` | The whole form, never half |
+| `fields`, `labels`, `renderer` | Custom widgets, business labels and a trusted renderer: see [Build 3](../build/3-test-document-ship.md) |
+
+### Submit it yourself
+
+```ts
+const checked = await form.validate()           // focuses the first problem when invalid
+if (!checked.valid) return
+const result = await context.transport.write(
+  { operation: 'shop.returns.create', method: 'POST', path: '/shop/returns', body: JSON.stringify(checked.value) },
+  'applied'
+)
+```
+
+- **Decimals stay exact.** `format: 'decimal'` returns a string, so `129.90` never becomes `129.9` on the way.
+- **`write` never repeats itself.** Its result is `applied`, `accepted`, `refused`, `unknown` or `cancelledBeforeDispatch`.
+  `unknown` means the answer was lost: read the resource before trying again.
+- **Put the server's field problems back.** A `refused` result with `problem.errors` goes straight onto the form:
+
+```ts
+if (result.kind === 'refused' && result.problem.errors) form.issues = result.problem.errors
+```
+
+Each error is `{ pointer, type, args }`. The form chooses the message from `type` and checked `args` only: the server's own
+prose is never shown. Editing a field clears its problem.
+
+Other members: `form.reset()`, `form.dirty`, and `await form.confirmDiscard()` before you replace a form that holds an edited draft.
+Events: `vertique-form-state`, `vertique-form-dirty`, `vertique-form-discarded`.
+
+## The table: `<vertique-table>`
+
+```ts
+import { registerTable } from '@vertique/ui-table'
+registerTable()
+
+const table = document.createElement('vertique-table')
+table.context = context
+table.caption = 'Returns'                       // required: the accessible name
+table.columns = [
+  { id: 'item', label: 'Item', alwaysShown: true },
+  { id: 'amount', label: 'Amount', numeric: true, sortable: true }
+]
+table.rows = page.items                          // in the order the server sent them
+table.hasNext = page.nextCursor !== undefined
+table.selectable = true
+```
+
+| Event | Detail | What your code does |
+| --- | --- | --- |
+| `vertique-table-filter` | `{ values }` | Request the filtered page, then assign the rows. Set `filterValues` to what you applied |
+| `vertique-table-sort` | `{ columnId, direction }` | Ask the server for that order. The table reorders nothing itself |
+| `vertique-table-page` | `{ direction: 'next' \| 'previous' }` | Request the next or previous page with the cursor **you** hold |
+| `vertique-table-row-selected` | `{ rowId, row }` | Open the row: navigate, or set `selectedId` |
+| `vertique-table-columns` | `{ shown }` | Remember the person's column choice if you want to |
+
+- **The server owns the cursor.** The example keeps a stack of the cursors the server issued and replays them for *previous*.
+  The table never sees one.
+- **Set `busy`** while you load. The table keeps its rows, marks itself busy and ignores paging requests.
+- **A row is a plain record.** Declare it as a TypeScript `type`, not an `interface`, so it is assignable to a record.
+- **A cell is text.** Use a column's `cell` function to format a value; it is drawn as text, never as markup.
+- **Ignore a stale answer.** The example's `UiElement.ticket()` marks a request stale when a newer one starts or the context changes, so
+  a slow first page can never overwrite a fast second page.
+
+## Check it
+
+1. Open **Open a return**, press *Open return* with nothing filled in: focus moves to the first problem and nothing is sent.
+2. Enter `abc` as the amount: the form says "Enter a decimal number." and sends nothing. The shop answers the same rule with
+   HTTP 422 if you bypass the form: that is the problem document the form turns into field messages.
+3. In **Returns**, filter by *Approved*, then press *Next* and *Previous*: the request log shows the cursor the shop issued.
+
+## Common mistakes
+
+- **Sorting or slicing `rows` in the browser.** It breaks the server's order and paging. Ask the server.
+- **Reading `form.value`.** There is none: call `validate()` and use `checked.value`.
+- **Passing `amount` as a JavaScript number.** Money belongs in a decimal string.
