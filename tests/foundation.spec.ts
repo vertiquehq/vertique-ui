@@ -232,3 +232,72 @@ test('a configured form preserves its draft, translates errors and recovers from
   await expect(field).toHaveValue('Lamp')
   await expect(form.locator('[slot=renderer]')).toHaveCount(0)
 })
+
+test('a form shows, hides and leaves out the values the application supplies', async ({ app }) => {
+  const { page, host } = app
+  await page.goto(host.url + 'overview')
+  await page.evaluate(() => (window as any).consumerEvidence.openSupplied())
+  const form = page.locator('vertique-form')
+  const country = form.getByRole('textbox', { name: 'Country' })
+  await expect(country).toHaveValue('FI')
+  await expect(country).toHaveAttribute('readonly', '')
+  await expect(country).toBeEditable({ editable: false })
+  await country.focus()
+  await expect(country).toBeFocused()
+  await expect(form.getByRole('textbox', { name: 'Code' })).toHaveValue('A-1')
+  await expect(form.getByRole('textbox', { name: 'Code' })).toBeEditable({ editable: false })
+  await expect(form.locator('[data-display="true"]')).toHaveText('North')
+  await expect(form.getByText('Tenant')).toHaveCount(0)
+  await expect(form.getByText('Requester')).toHaveCount(0)
+  await expect(form.getByRole('combobox')).toHaveCount(0)
+  await expect(form.getByRole('textbox', { name: 'Item 1' })).toHaveValue('Created')
+  await expect(form.getByRole('button', { name: /History/ })).toHaveCount(0)
+  await expect(form.getByRole('button', { name: 'Add Lines' })).toBeVisible()
+
+  const validate = () => page.evaluate(async () => (window as any).suppliedForm.form.validate())
+  await form.getByRole('textbox', { name: 'Note' }).fill('Ship soon')
+  await form.getByRole('textbox', { name: 'Quantity' }).fill('3')
+  expect(await validate()).toEqual({
+    valid: true,
+    value: { tenant: 't-1', country: 'FI', region: 'North', note: 'Ship soon', history: ['Created'], lines: [{ code: 'A-1', qty: 3 }] }
+  })
+
+  // A server problem on the hidden tenant stays in the summary without a link, and says why.
+  await page.evaluate(() => { (window as any).suppliedForm.form.issues = [{ pointer: '/tenant', type: 'required' }] })
+  const summary = form.getByRole('alert')
+  await expect(summary).toContainText('Tenant')
+  await expect(summary).toContainText('supplied by the application')
+  await expect(summary.getByRole('link')).toHaveCount(0)
+
+  // Changing a mode re-renders and keeps what the user typed.
+  await page.evaluate(() => {
+    const target = (window as any).suppliedForm.form
+    target.fieldModes = { ...target.fieldModes, '/country': 'editable' }
+  })
+  await expect(form.getByRole('combobox', { name: 'Country' })).toBeVisible()
+  await expect(form.getByRole('textbox', { name: 'Note' })).toHaveValue('Ship soon')
+
+  // A missing hidden value blocks submission from the summary.
+  await page.evaluate(() => {
+    const target = (window as any).suppliedForm.form
+    target.values = { country: 'FI', lines: [] }
+  })
+  expect(await validate()).toEqual({ valid: false })
+  await expect(summary).toContainText('Tenant')
+  await expect(summary.getByRole('link', { name: /Tenant/ })).toHaveCount(0)
+
+  // An application renderer cannot replace a supplied value, directly or through a parent.
+  await page.evaluate(() => {
+    const target = (window as any).suppliedForm
+    target.form.values = { tenant: 't-1', country: 'FI', lines: [{ code: 'A-1', qty: 1 }] }
+    target.form.renderer = target.renderer
+  })
+  await expect(form.getByText('Custom body')).toBeVisible()
+  expect(await page.evaluate(() => (window as any).suppliedForm.writes)).toEqual({
+    root: false, lines: false, code: false, country: true, note: true
+  })
+  expect(await validate()).toEqual({
+    valid: true,
+    value: { tenant: 't-1', country: 'SE', note: 'from renderer', lines: [{ code: 'A-1', qty: 1 }] }
+  })
+})

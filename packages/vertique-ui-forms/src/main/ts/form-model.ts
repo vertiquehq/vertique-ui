@@ -4,6 +4,7 @@
 import type { UiContext } from '@vertique/ui-core'
 import { humanize, localizedText, lookupHint, readHints, type FieldHint, type HintMap } from './form-hints.js'
 import type { MessageEnv, Translate } from './form-messages.js'
+import { readFieldModes, type ModeMap } from './form-modes.js'
 import type { FieldRegistry, FieldState, FieldWidget, LabelResolver, WidgetFieldType } from './form-types.js'
 import { compileSchema, type CompiledSchema, type SchemaNode } from './schema-compile.js'
 import { readPointer, wildcardPointer } from './schema-values.js'
@@ -15,6 +16,8 @@ export interface FormEnv {
   readonly hints: HintMap
   readonly fields: FieldRegistry | undefined
   readonly labels: LabelResolver | undefined
+  /** Host field modes. Empty when the host sets none. */
+  readonly modes: ModeMap
   readonly format: (value: number) => string
   readonly messages: MessageEnv
 }
@@ -24,6 +27,8 @@ export interface FormSource {
   readonly hints?: unknown
   readonly fields?: FieldRegistry | undefined
   readonly labels?: LabelResolver | undefined
+  /** Host field modes keyed by JSON Pointer. */
+  readonly fieldModes?: unknown
 }
 
 export function createEnv(t: Translate, context: UiContext | undefined, source: FormSource = {}): FormEnv {
@@ -35,6 +40,7 @@ export function createEnv(t: Translate, context: UiContext | undefined, source: 
     hints: readHints(source.hints),
     fields: source.fields,
     labels: source.labels,
+    modes: readFieldModes(source.fieldModes),
     format,
     messages: { t, format }
   }

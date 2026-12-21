@@ -19,7 +19,7 @@ Use it when a server describes what it needs (a command's schema) and the page s
 
 ### Element
 
-Call `registerForm()` once. Properties: `context`, `schema`, `values`, `hints`, `fields`, `labels`, `renderer`, `identity`,
+Call `registerForm()` once. Properties: `context`, `schema`, `values`, `hints`, `fieldModes`, `fields`, `labels`, `renderer`, `identity`,
 `noInput`, `expected`, `issues`, `disabled`, `dirty`. Methods: `validate()`, `reset()`, `confirmDiscard()`. Events:
 `vertique-form-state`, `vertique-form-dirty`, `vertique-form-discarded`, `vertique-renderer-failed`.
 
@@ -30,6 +30,14 @@ Call `registerForm()` once. Properties: `context`, `schema`, `values`, `hints`, 
 ### Server problems
 
 Pass the server's field errors as `issues` (pointer, type, arguments). The form shows them at the field and moves focus to the first.
+
+### Values the application supplies
+
+`fieldModes` marks fields by JSON Pointer, with `*` for a row index: `readonly` shows the prefilled value without
+editing, `hidden` keeps it out of sight, and both stay in the validated value. `excluded` leaves the field out of the
+value and its checks, for the application to add before sending. The strictest mode on a field or on anything
+containing it applies; an unknown mode counts as `readonly`. Widgets, renderers and row controls cannot change a
+supplied value, and problems on hidden values stay in the summary. A change of modes keeps the draft.
 
 ### Field widgets
 
@@ -48,6 +56,7 @@ replace the default control; `createMoneyWidget` is the packaged example.
 | `compileSchema`, `validateValue` | Schema compilation and validation in memory. The package types require DOM declarations |
 | `createFieldRegistry`, `WidgetHost`, `createMoneyWidget` | Field widgets |
 | `humanize`, `FieldHint`, `HintMap` | Labels and hints |
+| `FieldMode`, `FieldModes` | Values the application supplies |
 
 ---
 
@@ -95,3 +104,7 @@ For read-only content, adopt `formStyles()` after the shared component sheets an
 
 - **Parsing an amount to a number.** Keep decimals as strings.
 - **Ignoring `issues` after a 422.** The person then sees a rejected form with no reason.
+- **Trusting a hidden or read-only value on the server.** It is still in the page and in the value. Derive or verify
+  values such as the tenant or the acting user on the server.
+- **Putting field modes in hints.** Hints may come from a server projection and never hide or lock a field; set
+  `fieldModes` from the application's own code.

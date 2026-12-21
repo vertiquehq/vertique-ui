@@ -4,6 +4,7 @@
 
 export { humanize } from './form-hints.js'
 export type { FieldHint, HintMap } from './form-hints.js'
+export type { FieldMode, FieldModes } from './form-modes.js'
 export { createEnv, fieldLabel, enumLabel, pickWidget, buildFieldState, arrangeProperties, compileCached } from './form-model.js'
 export type { FormEnv, FormSource } from './form-model.js'
 export { formStyles } from './form-styles.js'

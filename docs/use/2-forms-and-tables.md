@@ -52,9 +52,42 @@ form.hints = { '/amount': { placeholder: '24.90', order: 2 } }
 | `schema` | The JSON Schema of the value. A supported subset is rendered; anything outside it is explained and blocks submission |
 | `values` | Prefill. A change starts a new draft |
 | `hints` | Display only, keyed by JSON Pointer: `label`, `description`, `placeholder`, `group`, `order`, `widget`. Hints never change validation |
+| `fieldModes` | Values your application supplies, keyed by JSON Pointer: `readonly`, `hidden` or `excluded`. See below |
 | `issues` | Field problems from your server, shown beside their fields |
 | `disabled` | The whole form, never half |
 | `fields`, `labels`, `renderer` | Custom widgets, business labels and a trusted renderer: see [Build 3](../build/3-test-document-ship.md) |
+
+### Supply values the person does not enter
+
+Your application often knows part of the value already: the tenant, the signed-in user, a fixed country. Keep the
+schema as it is and mark those fields. The same schema then serves create, edit and review screens.
+
+```ts
+form.values = { tenant: currentTenant.id, country: 'FI' }
+form.fieldModes = {
+  '/tenant': 'hidden',        // not shown, submitted from values
+  '/country': 'readonly',     // shown, not editable, submitted from values
+  '/createdBy': 'excluded',   // not shown, not submitted, not required: add it before sending
+  '/lines/*/sku': 'readonly'  // `*` matches every row
+}
+```
+
+| Mode | Shown | Editable | In `validate()`'s value |
+| --- | --- | --- | --- |
+| `editable` (default) | Yes | Yes | Yes |
+| `readonly` | Yes | No | Yes, from `values` |
+| `hidden` | No | No | Yes, from `values` |
+| `excluded` | No | No | No |
+
+- **The strictest mode wins.** A mode on an object or array covers everything inside it. An unknown mode counts as
+  `readonly`, so a typo never makes a field editable.
+- **Nothing can change a supplied value.** A read-only array has no add, remove or move buttons. Widgets on a read-only
+  field show the value only. A renderer's `update` is refused for a supplied field and for anything that contains one.
+- **Problems the person cannot fix stay in the summary.** A missing hidden value or a server problem on it blocks
+  submission and says the application supplies it. Fix it in your code, not in the form.
+- **Hidden is not secret.** The value is in the page and in the request. The server must derive or verify the tenant,
+  the acting user and anything else it trusts.
+- **Changing modes keeps the draft.** Setting `fieldModes` again re-renders the form without discarding what was typed.
 
 ### Submit it yourself
 

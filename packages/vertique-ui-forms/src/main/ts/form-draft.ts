@@ -190,9 +190,12 @@ interface ReadContext {
   problems: DraftProblem[]
   fieldAt: Map<string, number>
   failed: Set<string>
+  skip: (pointer: string) => boolean
 }
 
 function read(field: DraftField, pointer: string, out: ReadContext): { present: boolean; value?: unknown } {
+  // An excluded field is left out entirely: no value, no problem. The host adds it before sending.
+  if (pointer !== '' && out.skip(pointer)) return { present: false }
   if (field.mode === 'absent') {
     if (field.required) out.problems.push({ pointer, type: 'required', fieldId: field.id })
     return { present: false }
@@ -303,20 +306,24 @@ function readDecimalString(field: DraftField, pointer: string, out: ReadContext)
   return { present: true, value: entry.canonical }
 }
 
-/** Builds the payload from the draft and checks it against the schema. */
-export function readDraft(state: DraftState): DraftRead {
-  const out: ReadContext = { problems: [], fieldAt: new Map(), failed: new Set() }
+/**
+ * Builds the payload from the draft and checks it against the schema. `skip` names excluded paths: they are
+ * left out of the value and their checks, including required ones, are not made.
+ */
+export function readDraft(state: DraftState, skip: (pointer: string) => boolean = () => false): DraftRead {
+  const out: ReadContext = { problems: [], fieldAt: new Map(), failed: new Set(), skip }
   const result = read(state.root, '', out)
   const problems: DraftProblem[] = [...out.problems]
   if (result.present) {
     for (const problem of validateValue(state.root.node, result.value)) {
-      if (out.failed.has(problem.pointer)) continue
+      if (out.failed.has(problem.pointer) || (problem.pointer !== '' && skip(problem.pointer))) continue
       if (problems.some(existing => existing.pointer === problem.pointer && existing.type === problem.type)) continue
       const fieldId = out.fieldAt.get(problem.pointer)
       problems.push(fieldId === undefined ? problem : { ...problem, fieldId })
     }
   }
-  for (const field of lockedFields(state.root, '')) {
+  const locked = lockedFields(state.root, '').filter(field => !skip(field.pointer))
+  for (const field of locked) {
     if (!problems.some(existing => existing.pointer === field.pointer)) {
       problems.push({ pointer: field.pointer, type: 'unsupported', fieldId: field.id })
     }
@@ -325,7 +332,7 @@ export function readDraft(state: DraftState): DraftRead {
     value: result.present ? result.value : undefined,
     problems,
     fieldAt: out.fieldAt,
-    blocked: state.blocked.length > 0 || lockedFields(state.root, '').length > 0
+    blocked: state.blocked.some(pointer => !skip(pointer)) || locked.length > 0
   }
 }
 

@@ -35,4 +35,4 @@ shell.views = [
 shell.overview = [{ id: 'items', label: 'Items', view: 'items', requires: ['items.read'], status: 'ready', count: 8, basis: 'total' }]
 
 // Evidence for the browser specifications; the page itself never reads it.
-Object.assign(window, { consumerEvidence: { seen, tokens: colorTokens, context, openLabel: async () => (await import('./bound-form.js')).open(context) } })
+Object.assign(window, { consumerEvidence: { seen, tokens: colorTokens, context, openLabel: async () => (await import('./bound-form.js')).open(context), openSupplied: async () => (await import('./supplied-form.js')).open(context) } })

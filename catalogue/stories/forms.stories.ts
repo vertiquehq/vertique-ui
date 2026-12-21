@@ -131,6 +131,20 @@ export const Hints: Story = {
   })
 }
 
+/**
+ * The application supplies some values itself. The customer is read-only and the currency is hidden; both are in
+ * the validated value. A hidden value is still in the page, so the server verifies anything it trusts.
+ */
+export const SuppliedValues: Story = {
+  render: staged({
+    events: EVENTS,
+    build(world) {
+      const element = form(world, { values: FILLED, fieldModes: { '/customer': 'readonly', '/currency': 'hidden' } })
+      return { stage: element, controls: [validate(element)], note: 'Press Validate: the value includes the read-only customer and the hidden currency.' }
+    }
+  })
+}
+
 /** Follows the language and direction of the toolbar. Switch to Arabic for the mirrored layout and formats. */
 export const Localized: Story = {
   render: staged({
