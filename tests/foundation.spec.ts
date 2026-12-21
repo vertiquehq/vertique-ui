@@ -249,17 +249,20 @@ test('a form shows, hides and leaves out the values the application supplies', a
   await expect(form.locator('[data-display="true"]')).toHaveText('North')
   await expect(form.getByText('Tenant')).toHaveCount(0)
   await expect(form.getByText('Requester')).toHaveCount(0)
-  await expect(form.getByRole('combobox')).toHaveCount(0)
+  await expect(form.getByRole('combobox', { name: /^(Country|Region|History|Address)\b/ })).toHaveCount(0)
+  await expect(form.getByRole('combobox', { name: /^Street\b/ })).toHaveCount(1)
   await expect(form.getByRole('textbox', { name: 'Item 1' })).toHaveValue('Created')
   await expect(form.getByRole('button', { name: /History/ })).toHaveCount(0)
-  await expect(form.getByRole('button', { name: 'Add Lines' })).toBeVisible()
+  // Containers that hold supplied values keep their shape: no absent or null choice, no row buttons.
+  await expect(form.getByRole('textbox', { name: 'City' })).toHaveValue('Oulu')
+  await expect(form.getByRole('button', { name: /Lines/ })).toHaveCount(0)
 
   const validate = () => page.evaluate(async () => (window as any).suppliedForm.form.validate())
   await form.getByRole('textbox', { name: 'Note' }).fill('Ship soon')
   await form.getByRole('textbox', { name: 'Quantity' }).fill('3')
   expect(await validate()).toEqual({
     valid: true,
-    value: { tenant: 't-1', country: 'FI', region: 'North', note: 'Ship soon', history: ['Created'], lines: [{ code: 'A-1', qty: 3 }] }
+    value: { tenant: 't-1', country: 'FI', region: 'North', note: 'Ship soon', history: ['Created'], address: { city: 'Oulu' }, lines: [{ code: 'A-1', qty: 3 }] }
   })
 
   // A server problem on the hidden tenant stays in the summary without a link, and says why.

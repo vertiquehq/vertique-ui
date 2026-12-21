@@ -81,8 +81,10 @@ form.fieldModes = {
 
 - **The strictest mode wins.** A mode on an object or array covers everything inside it. An unknown mode counts as
   `readonly`, so a typo never makes a field editable.
-- **Nothing can change a supplied value.** A read-only array has no add, remove or move buttons. Widgets on a read-only
-  field show the value only. A renderer's `update` is refused for a supplied field and for anything that contains one.
+- **Nothing can change a supplied value.** An object or array holding a read-only or hidden value has no absent or null
+  choice, and such an array has no add, remove or move buttons. Widgets on a read-only field show the value only. A
+  renderer's `update` is refused for a supplied field and for anything that contains one. Without a supported schema
+  the form cannot tell which part is supplied, so a renderer cannot set the value at all while such modes are set.
 - **Problems the person cannot fix stay in the summary.** A missing hidden value or a server problem on it blocks
   submission and says the application supplies it. Fix it in your code, not in the form.
 - **Hidden is not secret.** The value is in the page and in the request. The server must derive or verify the tenant,

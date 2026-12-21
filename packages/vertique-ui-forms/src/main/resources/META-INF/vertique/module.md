@@ -36,8 +36,9 @@ Pass the server's field errors as `issues` (pointer, type, arguments). The form 
 `fieldModes` marks fields by JSON Pointer, with `*` for a row index: `readonly` shows the prefilled value without
 editing, `hidden` keeps it out of sight, and both stay in the validated value. `excluded` leaves the field out of the
 value and its checks, for the application to add before sending. The strictest mode on a field or on anything
-containing it applies; an unknown mode counts as `readonly`. Widgets, renderers and row controls cannot change a
-supplied value, and problems on hidden values stay in the summary. A change of modes keeps the draft.
+containing it applies; an unknown mode counts as `readonly`. Widgets, renderers, absent or null choices and row
+controls cannot change a supplied value, so an array holding one keeps its rows. Problems on hidden values stay in the
+summary. A change of modes keeps the draft.
 
 ### Field widgets
 

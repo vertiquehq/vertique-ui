@@ -67,6 +67,10 @@ describe('field modes', () => {
     expect(writable(modes, '/lines')).toBe(false)
     expect(writable(modes, '')).toBe(false)
     expect(writable(readFieldModes({}), '')).toBe(true)
+    // An excluded field is never in the value, so writing its parent cannot replace it.
+    const excludedOnly = readFieldModes({ '/a/b': 'excluded' })
+    expect(writable(excludedOnly, '/a')).toBe(true)
+    expect(writable(excludedOnly, '/a/b')).toBe(false)
   })
 
   it('submits hidden and read-only values, leaves out excluded ones and skips their required checks', () => {

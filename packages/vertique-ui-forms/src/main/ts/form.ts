@@ -647,7 +647,8 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     const copy = cloneJson(value)
     if (!copy.ok) return false
     if (this.#state === 'raw') {
-      if (pointer !== '') return false
+      // Without a supported schema the form cannot tell which part of the value is supplied, so it accepts none.
+      if (pointer !== '' || !writable(this.#env().modes, '')) return false
       this.#rawValue = copy.value
       this.#rawSet = true
       this.#touch(undefined, true)
@@ -796,38 +797,28 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     const items: Array<{ id?: number; label?: string; message: string }> = []
     let supplied = false
     // A problem on a value the application supplies cannot be fixed here. A shown read-only field keeps its
-    // link; a hidden one has no control to link to.
-    const linkTo = (id: number | undefined, pointer: string | undefined): { id?: number } => {
+    // link; a hidden one has no control to link to, so its entry names the field in plain text.
+    const add = (id: number | undefined, pointer: string | undefined, message: string): void => {
       const mode = pointer === undefined ? 'editable' : modeAt(env.modes, pointer)
       if (mode !== 'editable') supplied = true
-      return id === undefined || mode === 'hidden' || mode === 'excluded' ? {} : { id }
+      const field = id === undefined || pointer === undefined || !draft ? undefined : findField(draft, pointer)
+      const label = field && pointer !== undefined
+        ? fieldLabel(env, pointer, field.key, field.node, this.#rowNumber(draft as DraftState, pointer))
+        : undefined
+      if (id !== undefined && mode !== 'hidden' && mode !== 'excluded') {
+        items.push({ id, ...(label === undefined ? {} : { label }), message })
+      } else {
+        items.push({ message: label === undefined ? message : `${label}: ${message}` })
+      }
     }
     if (read) {
-      for (const problem of this.#problemsOf(read)) {
-        const pointer = problem.pointer
-        const field = problem.fieldId === undefined || !draft ? undefined : findField(draft, pointer)
-        items.push({
-          ...linkTo(problem.fieldId, pointer),
-          ...(field ? { label: fieldLabel(env, pointer, field.key, field.node, this.#rowNumber(draft as DraftState, pointer)) } : {}),
-          message: describeProblem(env.messages, problem)
-        })
-      }
+      for (const problem of this.#problemsOf(read)) add(problem.fieldId, problem.pointer, describeProblem(env.messages, problem))
       for (const [id, list] of this.#serverProblems) {
         const pointer = draft ? fieldPointer(draft, id) : undefined
-        const field = pointer === undefined || !draft ? undefined : findField(draft, pointer)
-        for (const problem of list) {
-          items.push({
-            ...linkTo(id, pointer),
-            ...(field && pointer !== undefined ? { label: fieldLabel(env, pointer, field.key, field.node, this.#rowNumber(draft as DraftState, pointer)) } : {}),
-            message: describeProblem(env.messages, problem)
-          })
-        }
+        for (const problem of list) add(id, pointer, describeProblem(env.messages, problem))
       }
     }
-    for (const problem of this.#extraProblems) {
-      linkTo(undefined, problem.pointer)
-      items.push({ message: describeProblem(env.messages, problem) })
-    }
+    for (const problem of this.#extraProblems) add(undefined, problem.pointer, describeProblem(env.messages, problem))
     if (supplied) {
       items.push({
         message: this.t('forms.supplied', 'Some of these values are supplied by the application and cannot be changed here.')
@@ -853,7 +844,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
         ${items.map(
           item => html`<li>
             ${item.id === undefined
-              ? `${item.label === undefined ? '' : `${item.label}: `}${item.message}`
+              ? item.message
               : html`<a href="#${this.#prefix}-${item.id}" @click=${(event: Event) => this.#goTo(event, item.id as number)}
                   >${item.label === undefined ? '' : `${item.label}: `}${item.message}</a
                 >`}
@@ -920,7 +911,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     const help = this.#help(env, node, hint?.members.unit)
     const modeId = `${base}-mode`
     const options = this.#modeOptions(field)
-    const mode = editable && options.length > 1 ? this.#modeSelect(env, field, label, modeId, options) : nothing
+    const mode = writable(env.modes, pointer) && options.length > 1 ? this.#modeSelect(env, field, label, modeId, options) : nothing
     const errors = html`<div class="field-error" id="${base}-err" ?hidden=${!invalid}>
       ${messages.map(message => html`<p>${message}</p>`)}
     </div>`
@@ -1196,6 +1187,8 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     const rows = field.rows ?? []
     const cap = Math.min(LIMITS.arrayItems, node.maxItems ?? LIMITS.arrayItems)
     const full = rows.length >= cap
+    // Rows holding supplied values keep their place: adding, removing or moving one would change them.
+    const structural = writable(env.modes, pointer)
     return html`<fieldset class="group" data-field=${field.id} data-invalid=${invalid ? 'true' : 'false'} id=${base}>
       <legend>${label}${this.#mark(field)}</legend>
       ${description} ${mode}
@@ -1204,13 +1197,13 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
               ${repeat(
                 rows,
                 row => row.id,
-                (row, index) => this.#row(env, field, row, index, pointer, read, problems, label, rows.length, editable)
+                (row, index) => this.#row(env, field, row, index, pointer, read, problems, label, rows.length, structural)
               )}
             </ol>
             ${rows.length === 0
               ? html`<p class="muted">${this.t('forms.noItems', 'No items yet.')}</p>`
               : nothing}
-            ${editable ? this.#rowAdd(field, label, full, cap) : nothing}`
+            ${structural ? this.#rowAdd(field, label, full, cap) : nothing}`
         : editable
           ? nothing
           : html`<p class="muted">${this.#modeName(env, field.mode)}</p>`}
@@ -1247,14 +1240,14 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     problems: readonly DraftProblem[],
     arrayLabel: string,
     count: number,
-    editable: boolean
+    structural: boolean
   ): TemplateResult | typeof nothing {
     const rowPointer = appendPointer(pointer, index)
     if (!shown(env, rowPointer)) return nothing
     const number = index + 1
     const name = this.t('forms.row.name', '{label} {number}', { label: arrayLabel, number })
     return html`<li class="row-item" data-row=${row.id}>
-      ${editable ? this.#rowActions(array, row, index, name, count) : nothing}
+      ${structural ? this.#rowActions(array, row, index, name, count) : nothing}
       ${row.node.kind === 'object'
         ? html`<fieldset class="group">
             <legend>${name}</legend>

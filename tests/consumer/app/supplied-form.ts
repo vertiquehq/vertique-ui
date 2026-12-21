@@ -15,6 +15,7 @@ const schema = {
     region: { type: 'string', title: 'Region' },
     note: { type: 'string', title: 'Note', minLength: 2 },
     history: { type: 'array', title: 'History', items: { type: 'string' } },
+    address: { type: 'object', title: 'Address', properties: { city: { type: 'string', title: 'City' }, street: { type: 'string', title: 'Street' } } },
     lines: {
       type: 'array',
       title: 'Lines',
@@ -34,6 +35,7 @@ export const supplied: FieldModes = {
   '/country': 'readonly',
   '/region': 'readonly',
   '/history': 'readonly',
+  '/address/city': 'readonly',
   '/lines/*/code': 'readonly'
 }
 
@@ -55,7 +57,7 @@ export function open(context: UiContext) {
   form.schema = schema
   form.fields = fields
   form.hints = { '/region': { widget: 'pushy' } }
-  form.values = { tenant: 't-1', requester: 'mallory', country: 'FI', region: 'North', history: ['Created'], lines: [{ code: 'A-1', qty: 2 }] }
+  form.values = { tenant: 't-1', requester: 'mallory', country: 'FI', region: 'North', history: ['Created'], address: { city: 'Oulu' }, lines: [{ code: 'A-1', qty: 2 }] }
   form.fieldModes = supplied
   document.body.append(form)
 

@@ -68,14 +68,15 @@ export function isExcluded(modes: ModeMap, pointer: string): boolean {
 
 /**
  * True when nothing at or inside `pointer` is supplied by the application, so a write there cannot replace a
- * supplied value. Writing the root or a parent object is refused when any field inside it has a mode.
+ * supplied value. Writing the root, a parent object or an array's rows is refused when a field inside it is
+ * read-only or hidden. Excluded fields inside do not count: they are never in the value.
  */
 export function writable(modes: ModeMap, pointer: string): boolean {
   if (modeAt(modes, pointer) !== 'editable') return false
   const target = parsePointer(pointer)
   if (!target) return false
   for (const [key, mode] of modes) {
-    if (mode === 'editable') continue
+    if (mode === 'editable' || mode === 'excluded') continue
     const segments = parsePointer(key)
     if (!segments || segments.length <= target.length) continue
     if (target.every((segment, index) => segments[index] === segment || (segments[index] === '*' && /^(0|[1-9][0-9]*)$/.test(segment)))) {
