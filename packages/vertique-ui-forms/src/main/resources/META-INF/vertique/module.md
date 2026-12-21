@@ -42,14 +42,42 @@ replace the default control; `createMoneyWidget` is the packaged example.
 
 | Name | Role |
 | --- | --- |
-| `registerForm`, `FormView`, `FormElement` | The element |
-| `compileSchema`, `validateValue` | Schema compilation and validation without a DOM |
+| `registerForm`, `FormElement` | Registration and the native element contract |
+| `createFormElement`, `FormDefinition`, `FormBinding`, `FormInput` | Host-defined inputs and messages |
+| `formStyles()` | Native stylesheets for editors and read-only views |
+| `compileSchema`, `validateValue` | Schema compilation and validation in memory. The package types require DOM declarations |
 | `createFieldRegistry`, `WidgetHost`, `createMoneyWidget` | Field widgets |
 | `humanize`, `FieldHint`, `HintMap` | Labels and hints |
 
 ---
 
 ## Extension Points
+
+Use `createFormElement` to bind a form to your own data model. It replaces the former `FormView` subclass API.
+Define the constructor once, then register it with the host's chosen tag. The implementation renderer stays private.
+
+```ts
+import { defineElement } from '@vertique/ui-core'
+import { createFormElement } from '@vertique/ui-forms'
+
+const LabelEditor = createFormElement<{ item?: { id: string, name: string } }>({
+  properties: ['item'],
+  bind: host => ({
+    input: () => ({
+      schema: host.schema,
+      identity: host.item?.id,
+      values: { name: host.item?.name },
+    }),
+  }),
+})
+defineElement('shop-label-editor', LabelEditor)
+```
+
+The binding belongs to one element. Read the latest properties inside `input()`. Keep registry and renderer objects stable between reads.
+Extra properties have no attributes. Assign the schema and item as properties before mounting.
+The optional `message` hook maps each key and its English fallback before translation.
+Use `rendererFailureDetail` to identify a failed custom renderer without disclosing field values.
+For read-only content, adopt `formStyles()` after the shared component sheets and reuse the field widgets in display mode.
 
 - **Field widgets** per type or per field.
 - **Hints** for labels, help text, order and widget choice.

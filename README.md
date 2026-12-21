@@ -61,7 +61,7 @@ The [native inventory example](tests/consumer/native/main.ts) compiles and bundl
 
 `pnpm test:consumer` checks all typed exports and compiles a [native field widget](tests/consumer/field-extension.ts) against the tarballs. It also adds a Lit type to a temporary copy of a table column and requires the check to catch it.
 
-Run `pnpm test:portability` for the stricter publication check. Only the forms entry still depends on Lit types. The [migration baseline](tests/portability-baseline.json) lets CI recognize only the reviewed declarations. Remove entries as their dependencies disappear. See the [checker guide](packages/vertique-ui-build/README.md#check-packed-declarations).
+Run `pnpm test:portability` for the same strict declaration check used by CI. It accepts no vendor type exceptions. Forms use [per-instance bindings](packages/vertique-ui-forms/src/main/resources/META-INF/vertique/module.md#extension-points) in place of a renderer subclass. Lit remains a runtime dependency of the packaged views.
 
 ## Status
 

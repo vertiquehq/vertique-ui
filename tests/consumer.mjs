@@ -172,9 +172,7 @@ try {
     build: { outDir: join(target, 'native'), emptyOutDir: true, target: 'es2022' },
   })
 
-  // 4. A browser consumer: the one shared runtime, then a type check and a production build of the
-  // standalone host against the packed declarations and code only.
-  await symlink(join(root, 'node_modules/lit'), join(modules, 'lit'), 'dir')
+  // 4. Compile the application and its field extension without the implementation runtime.
   await cp(join(here, 'consumer/app'), join(fixture, 'app'), { recursive: true })
   await cp(join(here, 'consumer/field-extension.ts'), join(fixture, 'app/field-extension.ts'))
   await writeFile(join(fixture, 'app/tsconfig.json'), JSON.stringify({
@@ -197,6 +195,8 @@ try {
   check(!leaked, 'A consumer without ui-table still type-checked: a missing pack is not detected')
   await cp(parked, held, { recursive: true })
 
+  // Only runtime bundling needs Lit.
+  await symlink(join(root, 'node_modules/lit'), join(modules, 'lit'), 'dir')
   const buildHost = (logLevel = 'warn') => build({
     root: join(fixture, 'app'), configFile: false, logLevel, base: './', publicDir: false,
     build: {
@@ -252,8 +252,7 @@ try {
     root: fixture,
     packages: Array.from(manifests.values(), ({ manifest }) => manifest.name),
     examples: { 'app/field-extension.ts': ['@vertique/ui-forms'] },
-    baseline: await json(join(here, 'portability-baseline.json')),
-    strict: process.argv.includes('--strict-portability'),
+    strict: true,
   }
   checkPortability(audit)
 

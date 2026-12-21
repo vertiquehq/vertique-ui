@@ -56,7 +56,7 @@ export type FormValidation = { valid: true; value: unknown } | { valid: false }
 
 export type FormState = 'empty' | 'void' | 'unknown' | 'unsupported' | 'ready' | 'raw'
 
-/** What a form is built from. A subclass can derive it from its own properties by overriding `input()`. */
+/** A snapshot of the data and presentation options used to render a form. */
 export interface FormInput {
   /** The JSON Schema of the value. Without one the form shows nothing, or an explanation when `expected`. */
   readonly schema?: unknown
@@ -115,8 +115,8 @@ function rowControl(rowId: number): string {
   return `[data-row="${rowId}"] :is(input,select,textarea)`
 }
 
-export class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
-  static override styles = [...sharedStyles(), formStyles]
+class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
+  static override styles = [...sharedStyles(), ...formStyles()]
   static override properties: PropertyDeclarations = {
     context: { attribute: false, noAccessor: true },
     schema: { attribute: false },
@@ -1186,6 +1186,59 @@ export class FormView extends withUiContext(LitElement, host => host.requestUpda
 
 function sameScope(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index])
+}
+
+export interface FormBinding {
+  /** Return current inputs, retaining registry and renderer identity across unchanged reads. */
+  input(): FormInput
+  rendererFailureDetail?(): unknown
+}
+
+export interface FormDefinition<Extra extends object> {
+  /** Additional property-only inputs. These never become HTML attributes. */
+  readonly properties: readonly (keyof Extra & string)[]
+  /** Called once per instance. Read current property values inside input(), not during construction. */
+  bind(host: Readonly<FormElement & Partial<Extra>>): FormBinding
+  message?(key: string, english: string): { key: string; english: string }
+}
+
+// Renderer state initialized on instances is invisible to prototype checks.
+const rendererState = new Set(['renderOptions', 'renderRoot', 'isUpdatePending', 'hasUpdated'])
+
+/** Build one element constructor for a host-defined tag. Registration belongs to the host. */
+export function createFormElement<Extra extends object>(
+  definition: FormDefinition<Extra>
+): new () => FormElement & Partial<Extra> {
+  const keys = new Set<string>()
+  for (const key of definition.properties) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(key) || keys.has(key) || key in FormView.prototype ||
+        rendererState.has(key) || Object.hasOwn(FormView.properties, key)) {
+      throw new TypeError('Invalid form property: ' + key)
+    }
+    keys.add(key)
+  }
+  class BoundForm extends FormView {
+    static override properties: PropertyDeclarations = Object.fromEntries(
+      Array.from(keys, key => [key, { attribute: false }])
+    )
+
+    // These accessors are installed by the element's reactive property declarations.
+    readonly #binding = definition.bind(this as this & Extra)
+
+    protected override input(): FormInput {
+      return this.#binding.input()
+    }
+
+    protected override t(key: string, english: string, args?: Record<string, string | number>): string {
+      const message = definition.message?.(key, english)
+      return super.t(message?.key ?? key, message?.english ?? english, args)
+    }
+
+    protected override rendererFailureDetail(): unknown {
+      return this.#binding.rendererFailureDetail?.() ?? {}
+    }
+  }
+  return BoundForm as typeof BoundForm & (new () => BoundForm & Partial<Extra>)
 }
 
 /** Registers `<vertique-form>`. Importing this module registers nothing. */

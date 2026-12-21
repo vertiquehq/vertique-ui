@@ -212,3 +212,23 @@ test('a page that breaks the policy is refused and the violations are seen', asy
     expect(await page.evaluate(() => getComputedStyle(document.body).display)).not.toBe('none')
   } finally { host.close() }
 })
+
+test('a configured form preserves its draft, translates errors and recovers from renderer failure', async ({ app }) => {
+  const { page, host } = app
+  await page.goto(host.url + 'overview')
+  await page.evaluate(() => (window as any).consumerEvidence.openLabel())
+  const form = page.locator('shop-item-label')
+  const field = form.getByRole('textbox', { name: 'Inventory label' })
+  await expect(field).toHaveValue('Compass')
+  await field.fill('X')
+  await page.getByText('Refresh item', { exact: true }).click()
+  await page.getByText('Check item', { exact: true }).click()
+  await expect(form.getByText('Check the label')).toBeVisible()
+  await expect(field).toHaveValue('X')
+  await page.getByText('Switch item', { exact: true }).click()
+  await expect(field).toHaveValue('Lamp')
+  await page.getByText('Replace renderer', { exact: true }).click()
+  await expect(form).toHaveAttribute('data-failed', 'item-2')
+  await expect(field).toHaveValue('Lamp')
+  await expect(form.locator('[slot=renderer]')).toHaveCount(0)
+})

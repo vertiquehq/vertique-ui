@@ -1,8 +1,6 @@
 // Styles for generated forms and read-only presentations. Logical properties only, no inline styles.
 
-import { css } from 'lit'
-
-export const formStyles = css`
+const rules = `
   :host {
     display: block;
   }
@@ -131,3 +129,16 @@ export const formStyles = css`
     border-inline-start: 1px solid var(--vq-line);
   }
 `
+
+let sheet: CSSStyleSheet | undefined
+
+/** Shared by the editor and read-only views. The caller owns the adoption list. */
+export function formStyles(): CSSStyleSheet[] {
+  if (typeof CSSStyleSheet === 'undefined' || !CSSStyleSheet.prototype.replaceSync) return []
+  if (!sheet) {
+    const styles = new CSSStyleSheet()
+    styles.replaceSync(rules)
+    sheet = styles
+  }
+  return [sheet]
+}

@@ -12,7 +12,7 @@
     "test": "vitest run",
     "build": "node tooling/build.mjs",
     "pack:foundation": "pnpm --filter \"./packages/*\" -r pack --pack-destination \"$PWD/target/npm\"",
-    "test:portability": "node tests/consumer.mjs --strict-portability",
+    "test:portability": "node tests/consumer.mjs",
     "test:consumer": "node tests/consumer.mjs && node --test tests/build.test.mjs tests/portability.test.mjs",
     "test:browser": "playwright test -c tests/playwright.config.ts",
     "storybook": "pnpm --filter @vertique/catalogue storybook",
