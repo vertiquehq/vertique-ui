@@ -1,0 +1,19 @@
+{
+  "name": "@vertique/ui-build",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "*.mjs"
+  ],
+  "dependencies": {
+    "typescript": "6.0.3",
+    "vite": "8.4.4"
+  }
+}

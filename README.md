@@ -12,6 +12,8 @@ properties, served from npm or from a Java classpath. No framework required.
 | `@vertique/ui-table` | `registerTable()` → `<vertique-table>`, a table whose order and paging the server owns |
 | `@vertique/ui-console` | `registerConsole()` → `<vertique-console>`, the application shell |
 
+For component builds, [`@vertique/ui-build`](packages/vertique-ui-build/README.md) generates npm and Java assets from the same source. Install it as a development dependency only.
+
 For Storybook and tests, add [`@vertique/ui-testing`](packages/vertique-ui-testing/README.md) as a development dependency. It provides pseudolocalization, DOM helpers and palette checks through npm only.
 
 Importing a package registers nothing. You call each `register…()` once.

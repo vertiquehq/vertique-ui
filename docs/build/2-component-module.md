@@ -23,7 +23,7 @@ shop-ui/
 ```json
 {
   "name": "@shop/ui-returns",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
   "sideEffects": false,
   "files": ["dist"],
@@ -83,8 +83,8 @@ element follows the host's theme, mode, brand and direction for free ([Theme and
 ## 5 · Build it
 
 Build the package as an ES module that keeps `lit` and the foundation packages external (the host's import map or bundler resolves
-them), and emit declarations beside it. The foundation's [`tooling/build.mjs`](../../tooling/build.mjs) does exactly this with Vite
-library mode and the TypeScript compiler, and is short enough to copy. Check the result with the same rules the foundation applies:
+them), and emit declarations beside it. Use [`@vertique/ui-build`](../../packages/vertique-ui-build/README.md) for this step.
+The [foundation build](../../tooling/build.mjs) shows how to supply the package and element configuration. Check the result with the same rules the foundation applies:
 
 - every import in `dist` is `lit`, a foundation package or a file in the same package;
 - `dist/index.d.ts` references nothing that is not exported;
@@ -92,7 +92,7 @@ library mode and the TypeScript compiler, and is short enough to copy. Check the
 
 ## 6 · A Java classpath pack
 
-To serve the module from a jar like the foundation's, add a pack beside the compiled files:
+Include the generated `dist-java/` directory as a Maven resource. The jar then contains the following files.
 
 ```text
 META-INF/vertique-ui/ui-returns/manifest.properties

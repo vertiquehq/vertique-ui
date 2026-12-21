@@ -12,7 +12,7 @@
     "test": "vitest run",
     "build": "node tooling/build.mjs",
     "pack:foundation": "pnpm --filter \"./packages/*\" -r pack --pack-destination \"$PWD/target/npm\"",
-    "test:consumer": "node tests/consumer.mjs",
+    "test:consumer": "node tests/consumer.mjs && node --test tests/build.test.mjs",
     "test:browser": "playwright test -c tests/playwright.config.ts",
     "storybook": "pnpm --filter @vertique/catalogue storybook",
     "build:storybook": "pnpm --filter @vertique/catalogue build",
@@ -20,6 +20,7 @@
     "test:examples": "tsc --noEmit -p catalogue && tsc --noEmit -p examples/standalone && pnpm --filter @vertique/example exec vitest run && pnpm --filter @vertique/catalogue exec vitest run"
   },
   "devDependencies": {
+    "@vertique/ui-build": "workspace:*",
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.0",
     "@types/node": "24.19.5",

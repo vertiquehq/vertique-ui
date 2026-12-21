@@ -86,6 +86,7 @@ try {
     check(manifest.version === VERSION, label + ': unexpected version ' + manifest.version)
     check(!JSON.stringify(manifest).includes('workspace:'), label + ': unresolved workspace token')
     const runtime = { ...manifest.dependencies, ...manifest.peerDependencies, ...manifest.optionalDependencies }
+    check(!('@vertique/ui-build' in runtime), label + ': ui-build must be a development dependency only')
     if (slug === 'testing') {
       check(Object.keys(runtime).length === 1 && manifest.dependencies?.['@vertique/ui-design'] === VERSION,
         label + ': expected only the pinned ui-design dependency')
@@ -215,6 +216,8 @@ try {
   }
   await writeFile(join(testing, 'package.json'), JSON.stringify({ ...setup, type: 'module', private: true }))
   run('pnpm', ['install', '--ignore-scripts', '--prefer-offline'], testing)
+  check(!(await readFile(join(testing, 'pnpm-lock.yaml'), 'utf8')).includes('@vertique/ui-build'),
+    'Installing ui-testing also installed ui-build')
   await cp(join(here, 'consumer/testing.ts'), join(testing, 'testing.ts'))
   await writeFile(join(testing, 'tsconfig.json'), JSON.stringify({
     compilerOptions: { strict: true, module: 'NodeNext', target: 'ES2022', types: [] },

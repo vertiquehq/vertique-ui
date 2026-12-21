@@ -17,6 +17,9 @@ importers:
       '@types/node':
         specifier: 24.19.5
         version: 24.19.5
+      '@vertique/ui-build':
+        specifier: workspace:*
+        version: link:packages/vertique-ui-build
       '@vertique/ui-testing':
         specifier: workspace:*
         version: link:packages/vertique-ui-testing
@@ -108,6 +111,15 @@ importers:
       '@vertique/ui-testing':
         specifier: workspace:*
         version: link:../../packages/vertique-ui-testing
+      vite:
+        specifier: 8.4.4
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
+
+  packages/vertique-ui-build:
+    dependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       vite:
         specifier: 8.4.4
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)

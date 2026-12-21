@@ -4,7 +4,8 @@ import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { packages, root } from './packages.mjs'
 
-const names = new Set([...packages.values()].map(({ pkg }) => pkg.name))
+const builder = JSON.parse(await readFile(join(root, 'packages/vertique-ui-build/package.json'), 'utf8'))
+const names = new Set(['@vertique/ui-build', ...Array.from(packages.values(), ({ pkg }) => pkg.name)])
 const runtime = new Set(['lit'])
 for (const { pkg, npmOnly } of packages.values()) if (!npmOnly) runtime.add(pkg.name)
 const scan = (name, source) => {
@@ -48,6 +49,8 @@ for (const { pkg, dir, slug, npmOnly } of packages.values()) {
   scan(archive, command('tar', ['-xOzf', archive]))
   if (slug === 'ui-core') scan('test support', command('unzip', ['-p', join(dir, 'target', base + '-tests.jar')]))
 }
+const builderArchive = join(root, 'tests/target/tarballs', 'vertique-ui-build-' + builder.version + '.tgz')
+scan(builderArchive, command('tar', ['-xOzf', builderArchive]))
 await inspect('catalogue/storybook-static')
 await inspect('examples/standalone/dist')
 console.log('Checked source, npm and Java archives, catalogue and example. Negative control rejected.')
