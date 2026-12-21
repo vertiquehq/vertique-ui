@@ -1,5 +1,5 @@
-// Clean-consumer check: packs the six foundation packages exactly as a registry would serve them,
-// installs the tarballs into an empty project and proves the project works with nothing else.
+// Clean-consumer check: pack the six runtime packages and the development helpers.
+// Only the separate test project can resolve the helpers.
 //
 //   node tests/consumer.mjs
 //
@@ -22,7 +22,7 @@ const root = resolve(here, '..')
 const target = join(here, 'target')
 const packed = join(target, 'tarballs')
 const output = join(target, 'consumer')
-const SLUGS = ['core', 'components', 'design', 'forms', 'table', 'console']
+const SLUGS = ['core', 'components', 'design', 'forms', 'table', 'console', 'testing']
 const VERSION = '0.1.0'
 const SCOPE = '@vertique/'
 
@@ -56,12 +56,14 @@ function exportTargets(value) {
   return []
 }
 
-const fixture = await mkdtemp(join(tmpdir(), 'ui-clean-consumer-'))
+const scratch = await mkdtemp(join(tmpdir(), 'ui-clean-consumer-'))
+const fixture = join(scratch, 'runtime')
 try {
   // 1. Pack every package. Packing needs the built output: fail with the cause, not with a missing file.
   await rm(packed, { recursive: true, force: true })
   await mkdir(packed, { recursive: true })
   const modules = join(fixture, 'node_modules')
+  const testing = join(scratch, 'testing')
   const manifests = new Map()
   for (const slug of SLUGS) {
     const dir = join(root, 'packages', 'vertique-ui-' + slug)
@@ -69,7 +71,7 @@ try {
     run('pnpm', ['pack', '--pack-destination', packed], dir)
     const tar = join(packed, 'vertique-ui-' + slug + '-' + VERSION + '.tgz')
     if (!existsSync(tar)) throw new Error('Expected pack ' + tar)
-    const folder = join(modules, SCOPE + 'ui-' + slug)
+    const folder = slug === 'testing' ? join(scratch, 'inspect-testing') : join(modules, SCOPE + 'ui-' + slug)
     await mkdir(folder, { recursive: true })
     run('tar', ['-xzf', tar, '--strip-components', '1', '-C', folder])
     const listing = run('tar', ['-tzf', tar]).trim().split('\n').map(line => line.replace(/^package\//, ''))
@@ -83,6 +85,13 @@ try {
     check(manifest.name === label, label + ': unexpected name ' + manifest.name)
     check(manifest.version === VERSION, label + ': unexpected version ' + manifest.version)
     check(!JSON.stringify(manifest).includes('workspace:'), label + ': unresolved workspace token')
+    const runtime = { ...manifest.dependencies, ...manifest.peerDependencies, ...manifest.optionalDependencies }
+    if (slug === 'testing') {
+      check(Object.keys(runtime).length === 1 && manifest.dependencies?.['@vertique/ui-design'] === VERSION,
+        label + ': expected only the pinned ui-design dependency')
+    } else {
+      check(!('@vertique/ui-testing' in runtime), label + ': ui-testing must be a development dependency only')
+    }
     for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
       if (name.startsWith(SCOPE)) check(range === VERSION, label + ': ' + name + ' is not pinned to the pack set (' + range + ')')
     }
@@ -195,8 +204,26 @@ try {
     .map(file => readFile(join(output, file), 'utf8')))).join('\n')
   check(!/\bfrom\s*["'](?!\.)/.test(bundled), 'The built host still has a bare import to resolve in the browser')
   check(!/\beval\s*\(|new Function\s*\(/.test(bundled), 'The built host uses eval or new Function, which a strict policy refuses')
+
+  // 5. Install the documented development setup outside the runtime consumer's resolution tree.
+  await mkdir(testing)
+  const readme = await readFile(join(manifests.get('testing').folder, 'README.md'), 'utf8')
+  const setup = JSON.parse(readme.match(/```json\n([\s\S]*?)\n```/)[1])
+  for (const slug of ['core', 'design', 'testing']) {
+    const file = 'vertique-ui-' + slug + '-' + VERSION + '.tgz'
+    await cp(join(packed, file), join(testing, file))
+  }
+  await writeFile(join(testing, 'package.json'), JSON.stringify({ ...setup, type: 'module', private: true }))
+  run('pnpm', ['install', '--ignore-scripts', '--prefer-offline'], testing)
+  await cp(join(here, 'consumer/testing.ts'), join(testing, 'testing.ts'))
+  await writeFile(join(testing, 'tsconfig.json'), JSON.stringify({
+    compilerOptions: { strict: true, module: 'NodeNext', target: 'ES2022', types: [] },
+    files: ['testing.ts'],
+  }))
+  run(process.execPath, [tsc, '-p', '.'], testing)
+  run(process.execPath, ['testing.js'], testing)
   if (failures.length) throw new Error('Consumer build failed:\n - ' + failures.join('\n - '))
   console.log('Verified', SLUGS.length, 'packs; built', built.length, 'host files in', output)
 } finally {
-  await rm(fixture, { recursive: true, force: true })
+  await rm(scratch, { recursive: true, force: true })
 }

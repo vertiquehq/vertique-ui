@@ -6,7 +6,7 @@ rights, two themes, three languages and a session that ends. The server is in me
 
 ```sh
 pnpm install                              # once, from the repository root
-pnpm build            # compile the six workspace packages first
+pnpm build            # compile the runtime packages and test helpers
 pnpm --filter @vertique/example dev       # http://localhost:5173
 pnpm --filter @vertique/example build     # static files in dist/
 pnpm --filter @vertique/example preview

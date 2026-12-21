@@ -44,7 +44,7 @@
 .vqs-panel label { display: block; margin-block-end: 0.35rem; }
 .vqs-panel ol { margin: 0; padding-inline-start: 1.1rem; }
 .vqs-panel code { font-size: 0.75rem; overflow-wrap: anywhere; }
-.vqs-muted, .vqs-note { color: var(--vq-theme-muted, light-dark(#4f555b, #bcc1c6)); }
+.vqs-muted, .vqs-note, .vq-story-label { color: var(--vq-theme-muted, light-dark(#4f555b, #bcc1c6)); }
 .vqs-narrow { inline-size: 20rem; max-inline-size: 100%; border: 1px dashed var(--vq-theme-line-strong, light-dark(#6c737a, #7b828a)); }
 @media (max-width: 52rem) { .vqs { grid-template-columns: minmax(0, 1fr); } }
 

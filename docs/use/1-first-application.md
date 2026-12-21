@@ -7,7 +7,7 @@ open its files next to this page.
 
 ```bash
 pnpm install
-pnpm build            # compile the six workspace packages first
+pnpm build            # compile the runtime packages and test helpers
 pnpm --filter @vertique/example dev     # http://localhost:5173
 ```
 

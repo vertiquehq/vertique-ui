@@ -34,6 +34,15 @@
       ],
       "@vertique/ui-console": [
         "./packages/vertique-ui-console/src/main/ts/index.ts"
+      ],
+      "@vertique/ui-testing": [
+        "./packages/vertique-ui-testing/src/main/ts/index.ts"
+      ],
+      "@vertique/ui-testing/palette": [
+        "./packages/vertique-ui-testing/src/main/ts/palette.ts"
+      ],
+      "@vertique/ui-testing/dom": [
+        "./packages/vertique-ui-testing/src/main/ts/dom.ts"
       ]
     },
     "types": [

@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { expect } from 'storybook/test'
 import { html, render, svg } from 'lit'
-import { icon, iconNames } from '@vertique/ui-design'
+import { contrast, icon, iconNames } from '@vertique/ui-design'
 import { registerTable } from '@vertique/ui-table'
 import { staged } from '../src/stage.js'
 import type { World } from '../src/stage.js'
 import { labelled, mount, settle } from '../src/mount.js'
-import { COLOR_TOKENS, CONTRAST_PAIRS, ratio, readTokens } from '../src/tokens.js'
+import { COLOR_TOKENS, CONTRAST_PAIRS, readTokens } from '@vertique/ui-testing/palette'
 
 const meta = {
   title: 'Foundations/Tokens, themes and icons',
@@ -54,7 +54,7 @@ export const TokenValues: Story = {
               ${CONTRAST_PAIRS.map(pair => {
                 const fg = readings.get(pair.fg)?.resolved
                 const bg = readings.get(pair.bg)?.resolved
-                const measured = fg && bg ? ratio(fg, bg) : undefined
+                const measured = fg && bg ? contrast(fg, bg) : undefined
                 return html`<tr data-pass=${measured !== undefined && measured >= pair.need ? 'yes' : 'no'}><td>${pair.use}</td><td>${pair.fg} on ${pair.bg}</td><td>${measured?.toFixed(2) ?? 'n/a'}</td><td>${pair.need}:1</td></tr>`
               })}
             </tbody>

@@ -15,6 +15,6 @@ for (const [specifier, [path]] of Object.entries(compilerOptions.paths)) {
   if (pkg.name !== '@vertique/' + slug || !pkg.exports[entry === 'index' ? '.' : './' + entry]) {
     throw new Error('Unpublished source entry: ' + specifier)
   }
-  if (!packages.has(slug)) packages.set(slug, { slug, dir, pkg, entries: {} })
+  if (!packages.has(slug)) packages.set(slug, { slug, dir, pkg, entries: {}, npmOnly: slug === 'ui-testing' })
   packages.get(slug).entries[entry] = resolve(root, path)
 }

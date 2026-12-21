@@ -21,6 +21,7 @@
     "@vertique/ui-table": "workspace:*",
     "lit": "3.3.3",
     "storybook": "11.0.7",
-    "vite": "8.4.4"
+    "vite": "8.4.4",
+    "@vertique/ui-testing": "workspace:*"
   }
 }

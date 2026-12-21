@@ -5,7 +5,7 @@ application has to survive.
 
 ```sh
 pnpm install                      # once, from the repository root
-pnpm build            # compile the six workspace packages first
+pnpm build            # compile the runtime packages and test helpers
 pnpm storybook                    # http://localhost:6006
 pnpm --filter @vertique/catalogue build    # a static site in storybook-static/
 pnpm --filter @vertique/catalogue test     # inventory and documentation checks

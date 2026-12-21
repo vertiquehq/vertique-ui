@@ -3,7 +3,7 @@
 **Goal:** package your elements so any application can install them, register them with one call, and serve them from a Java
 classpath beside the foundation's own packs.
 
-**You need:** [Build 1](1-first-view.md). The six foundation packages are the reference: [`packages/`](../../packages) holds the same
+**You need:** [Build 1](1-first-view.md). The six runtime packages are the reference: [`packages/`](../../packages) holds the same
 layout you are about to create, so copy a small one (`vertique-ui-forms`) rather than starting empty.
 
 ## 1 · Layout

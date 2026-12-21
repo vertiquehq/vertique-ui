@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { colorTokens, contrast } from '@vertique/ui-design'
-import { TEXT } from '../../../../vertique-ui-design/src/test/ts/palette-contract.js'
+import { TEXT } from '@vertique/ui-testing/palette'
 import { consoleStyles } from '../../main/ts/console-styles.js'
 
 const css = consoleStyles.cssText

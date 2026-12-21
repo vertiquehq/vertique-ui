@@ -12,13 +12,15 @@ properties, served from npm or from a Java classpath. No framework required.
 | `@vertique/ui-table` | `registerTable()` → `<vertique-table>`, a table whose order and paging the server owns |
 | `@vertique/ui-console` | `registerConsole()` → `<vertique-console>`, the application shell |
 
+For Storybook and tests, add [`@vertique/ui-testing`](packages/vertique-ui-testing/README.md) as a development dependency. It provides pseudolocalization, DOM helpers and palette checks through npm only.
+
 Importing a package registers nothing. You call each `register…()` once.
 
 ## See it
 
 ```sh
 pnpm install
-pnpm build            # compile the six workspace packages first
+pnpm build            # compile the runtime packages and test helpers
 pnpm storybook        # every element in every state, with theme, language and direction controls
 pnpm --filter @vertique/example dev    # a small runnable application
 ```
@@ -37,7 +39,7 @@ pnpm --filter @vertique/example dev    # a small runnable application
 - **Build** your own: [a view](docs/build/1-first-view.md), [a component module](docs/build/2-component-module.md),
   [test, document and ship](docs/build/3-test-document-ship.md).
 
-Each package's `module.md` (under `src/main/resources/META-INF/vertique/`) is its short reference.
+Each runtime package's `module.md` (under `src/main/resources/META-INF/vertique/`) is its short reference.
 
 ## Work on it
 

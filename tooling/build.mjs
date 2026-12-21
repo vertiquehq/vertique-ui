@@ -89,9 +89,11 @@ async function buildPackage(pack) {
   const dist = join(dir, 'dist')
   const target = assetRoot(pack)
   await Promise.all([dist, target].map(path => rm(path, { force: true, recursive: true })))
-  await mkdir(target, { recursive: true })
   await library(dir, entries, dist, id => litImport(id) || id.startsWith('@vertique/'))
-  await writeElements(pack, declarations(pack))
+  const program = declarations(pack)
+  if (pack.npmOnly) return
+  await mkdir(target, { recursive: true })
+  await writeElements(pack, program)
   if (slug === 'ui-design') {
     // Opt in on a container. Native controls and application content can use the same tokens
     // as shadow roots without installing a reset or affecting the rest of the document.
@@ -150,4 +152,4 @@ if (runtime.size) {
     load: id => imports.has(id) ? 'export * from ' + JSON.stringify(imports.get(id)) : null,
   }])
 }
-for (const pack of selected) await manifest(pack)
+for (const pack of selected) if (!pack.npmOnly) await manifest(pack)

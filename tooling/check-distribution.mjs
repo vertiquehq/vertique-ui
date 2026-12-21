@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { packages, root } from './packages.mjs'
 
 const names = new Set([...packages.values()].map(({ pkg }) => pkg.name))
-const runtime = new Set(['lit', ...names])
+const runtime = new Set(['lit'])
+for (const { pkg, npmOnly } of packages.values()) if (!npmOnly) runtime.add(pkg.name)
 const scan = (name, source) => {
   for (const match of source.matchAll(/@vertique[\w-]*\/[\w-]+/g)) {
     if (!names.has(match[0]) && !['@vertique/catalogue', '@vertique/example'].includes(match[0])) {
@@ -36,14 +37,14 @@ if (!refused) throw Error('The restricted import control passed unexpectedly')
 for (const path of command('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0').filter(Boolean)) {
   scan(path, await readFile(join(root, path), 'utf8'))
 }
-for (const { pkg, dir, slug } of packages.values()) {
+for (const { pkg, dir, slug, npmOnly } of packages.values()) {
   for (const id of Object.keys(pkg.dependencies ?? {})) {
     if (!runtime.has(id)) throw Error('Unexpected runtime dependency in ' + pkg.name + ': ' + id)
   }
   const base = 'vertique-' + slug + '-' + pkg.version
   const jar = join(dir, 'target', base + '.jar')
   const archive = join(root, 'tests/target/tarballs', base + '.tgz')
-  scan(jar, command('unzip', ['-p', jar]))
+  if (!npmOnly) scan(jar, command('unzip', ['-p', jar]))
   scan(archive, command('tar', ['-xOzf', archive]))
   if (slug === 'ui-core') scan('test support', command('unzip', ['-p', join(dir, 'target', base + '-tests.jar')]))
 }

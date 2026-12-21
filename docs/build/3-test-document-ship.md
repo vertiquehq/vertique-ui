@@ -30,8 +30,10 @@ describe('approval', () => {
 Test the rules a user would notice: the server refuses what the person may not do, a repeated write is refused, an answer for a
 stale request is ignored, money stays an exact string. Run them with `pnpm test`.
 
-Colour is testable too. [`contrast.test.ts`](../../examples/standalone/src/contrast.test.ts) reads a theme's pairs and fails if any
-falls below the ratio, in light and in dark, with `contrast` from `@vertique/ui-design`.
+Add [`@vertique/ui-testing`](../../packages/vertique-ui-testing/README.md) to your development dependencies.
+The [theme test](../../examples/standalone/src/contrast.test.ts) checks both light and dark colours with
+`failures(withOverrides(overrides))` from `@vertique/ui-testing/palette`. In Storybook, use `pseudo` from
+`@vertique/ui-testing` to stretch labels before interpolation and spot clipping.
 
 ## 2 · Show it in the catalogue
 

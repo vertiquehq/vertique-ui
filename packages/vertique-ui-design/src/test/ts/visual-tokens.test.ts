@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { colorTokens, fontTokens, radiusToken, tokenDeclarations, type ColorToken } from '../../main/ts/visual-tokens.js';
-import { failures, hue, indicatorPairs, textPairs, withOverrides } from './palette-contract.js';
+import { failures, hue, indicatorPairs, textPairs, withOverrides } from '@vertique/ui-testing/palette';
 
 const BLUE = [195, 250] as const;
 const NEUTRALS: readonly ColorToken[] = ['bg', 'panel', 'soft', 'ink', 'muted', 'line', 'line-strong'];

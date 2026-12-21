@@ -14,7 +14,8 @@ import type { DisposableLocaleContext, LocaleContext, LocaleOptions, UiContext }
 import type { RawRequest, RawResponse, RequestHandler } from '@vertique/ui-core/transport'
 import { createShopServer, ROLES } from '../../examples/standalone/src/shop.js'
 import type { Role, ShopServer } from '../../examples/standalone/src/shop.js'
-import { choiceOf, pseudo } from './locale.js'
+import { pseudo } from '@vertique/ui-testing'
+import { choiceOf } from './locale.js'
 
 export interface Globals {
   theme?: string
