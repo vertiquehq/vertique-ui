@@ -1,0 +1,7 @@
+linkWorkspacePackages: true
+packages:
+  - packages/*
+  - catalogue
+  - examples/*
+onlyBuiltDependencies:
+  - esbuild

@@ -1,0 +1,15 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Foundations/Localization" />
+
+# Localization
+
+The language, direction and time zone belong to the context's `LocaleContext`, one per mount. Use the toolbar to change them: the elements redraw in place.
+
+- **English is the source and the fallback.** A message without a translation shows its English text, and the element stays usable.
+- **Formats follow the language.** Numbers and dates use `Intl` with the language you choose, in the time zone you choose.
+- **Direction follows the language** unless you set it. Layouts use logical properties, so right-to-left mirrors without a second stylesheet.
+- **Pseudo (long text)** is a catalogue-only setting that stretches every English message by about 40 percent, to show clipping.
+- **Supply catalogues with `load(namespace, language, signal)`**, or short overrides with `overrides`. A namespace is the first dotted segment of a message key, for example `table` in `table.filters.apply`.
+
+The example application's language control changes the formats and the direction. Its messages stay in English because it loads no catalogue.

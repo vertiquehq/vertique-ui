@@ -1,0 +1,4 @@
+@import '@vertique/ui-design/theme.css';
+
+html, body { margin: 0; min-height: 100%; }
+vertique-console { display: block; min-height: 100vh; }

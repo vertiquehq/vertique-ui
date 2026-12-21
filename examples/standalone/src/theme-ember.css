@@ -1,0 +1,25 @@
+/*
+ * A complete alternate theme, scoped to [data-brand='ember']. Every colour is a light-dark() pair, so one
+ * rule serves light, dark and system mode. Anything left out keeps the default: the status colours
+ * are not set here because the defaults already read on these surfaces.
+ *
+ * Contrast to keep in BOTH modes: ink and muted 4.5:1 on bg, panel and soft; accent and primary 4.5:1 on
+ * bg, panel and soft; on-primary 4.5:1 on primary; line-strong and focus 3:1 on every surface.
+ * `contrast.test.ts` checks every pair below.
+ */
+[data-brand='ember'] {
+  --vq-theme-bg: light-dark(#faf8f5, #16110e);
+  --vq-theme-panel: light-dark(#ffffff, #201914);
+  --vq-theme-soft: light-dark(#f3eee8, #2b221c);
+  --vq-theme-ink: light-dark(#231a14, #f4ede6);
+  --vq-theme-muted: light-dark(#5c4f46, #c4b6aa);
+  --vq-theme-line: light-dark(#e4dbd1, #392e26);
+  --vq-theme-line-strong: light-dark(#837264, #8d7c6e);
+  --vq-theme-accent: light-dark(#a2400f, #f2a27a);
+  --vq-theme-accent-soft: light-dark(#fbeadf, #3b2216);
+  --vq-theme-primary: light-dark(#b3440f, #ee8a57);
+  --vq-theme-on-primary: light-dark(#ffffff, #1c0d05);
+  --vq-theme-focus: light-dark(#a2400f, #f2a27a);
+  --vq-theme-radius: 0.125rem;
+  --vq-theme-display: 'Avenir Next', 'Segoe UI Variable Display', ui-sans-serif, system-ui, sans-serif;
+}

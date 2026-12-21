@@ -1,0 +1,33 @@
+{
+  "name": "vertique-ui-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "build": "node tooling/build.mjs",
+    "pack:foundation": "pnpm --filter \"./packages/*\" -r pack --pack-destination \"$PWD/target/npm\"",
+    "test:consumer": "node tests/consumer.mjs",
+    "test:browser": "playwright test -c tests/playwright.config.ts",
+    "storybook": "pnpm --filter @vertique/catalogue storybook",
+    "build:storybook": "pnpm --filter @vertique/catalogue build",
+    "build:example": "pnpm --filter @vertique/example build",
+    "test:examples": "tsc --noEmit -p catalogue && tsc --noEmit -p examples/standalone && pnpm --filter @vertique/example exec vitest run && pnpm --filter @vertique/catalogue exec vitest run"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.0",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "axe-core": "4.14.1",
+    "lit": "3.3.3",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

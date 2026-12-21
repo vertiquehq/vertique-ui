@@ -1,0 +1,30 @@
+import { Meta, Canvas } from '@storybook/addon-docs/blocks'
+import * as Install from '../stories/start-here.stories'
+
+<Meta title="Start here/Overview" />
+
+# Vertique UI catalogue
+
+Composable Web Components, design tokens and an application shell. Pick the packages you need, register the elements you use and give each one a context. Nothing registers on import, nothing polls in the background and every element cleans up when you remove it.
+
+## Install
+
+<Canvas of={Install.InstallPicker} />
+
+## What you can combine
+
+<Canvas of={Install.AssemblyTable} />
+
+## How the catalogue works
+
+- **One small shop.** Every story runs against an in-memory shop that answers the same routes as the example application. An unknown route answers a visible 404 and a failed request is never answered with invented data.
+- **The panel beside each story.** It lists the events the element raised and the requests it made, so you can see what an element asked for and what it announced.
+- **Toolbar globals.** Mode, theme, direction, language and time zone change in place. Nothing remounts.
+- **Public imports only.** Stories import package entries exactly as your application does.
+
+## Where to go next
+
+- **Foundations**: tokens, themes, icons and the host stylesheet.
+- **Components, Forms, Table, Console**: each element with its loading, empty, failed, denied and narrow states.
+- **Authoring**: the smallest view, then a complete one, mounted beside each other with no change to the console.
+- **Guides**: the consumer and author guides live in the repository under `docs/`. The example application under `examples/standalone` is the same code the guides show.

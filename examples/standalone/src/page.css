@@ -1,0 +1,26 @@
+/* The host page: layout and the native controls the application owns. Colours come from the tokens. */
+html, body { margin: 0; }
+#app { min-block-size: 100dvh; }
+#app vertique-console { display: block; min-block-size: 100dvh; }
+
+.host-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; padding-block: 0.25rem; }
+.host-controls label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; color: var(--vq-muted); }
+.host-controls select,
+.host-controls button {
+  font: inherit;
+  color: var(--vq-ink);
+  background: var(--vq-panel);
+  border: 1px solid var(--vq-line-strong);
+  border-radius: var(--vq-radius);
+  padding: 0.3rem 0.5rem;
+}
+.host-controls :is(select, button):focus-visible { outline: 3px solid var(--vq-focus); outline-offset: 2px; }
+
+.session-ended {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--vq-danger-soft);
+  color: var(--vq-ink);
+  border-block-end: 1px solid var(--vq-danger);
+}
+.session-ended button { font: inherit; margin-inline-start: 0.75rem; }

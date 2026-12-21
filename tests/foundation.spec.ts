@@ -1,0 +1,214 @@
+import { test as base, expect, type Page } from '@playwright/test'
+import { builtConsumerHost, policy, prefix, type Host } from './hosts.js'
+
+// A host built from the six packed packages only, served under a URL prefix with a strict policy.
+// The page is a console with a table view and a form view, a request handler that talks to the host's
+// own JSON API, and a caller that holds read and write actions but no administration action.
+
+interface Fixture { page: Page; host: Host; errors: string[]; requests: string[] }
+
+const test = base.extend<{ app: Fixture }>({
+  app: async ({ page }, use) => {
+    page.setDefaultTimeout(8000)
+    const host = await builtConsumerHost()
+    const errors: string[] = []
+    const requests: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    // The browser logs every refused response; the form journey provokes exactly one, a 422, on purpose.
+    page.on('console', message => { if (message.type() === 'error' && !/status of 422\b/.test(message.text())) errors.push(message.text()) })
+    page.on('request', request => requests.push(request.url()))
+    await page.addInitScript(() => {
+      Object.assign(window, { violations: [] as string[] })
+      document.addEventListener('securitypolicyviolation', event => (window as any).violations.push(`${event.violatedDirective} ${event.blockedURI}`))
+    })
+    try {
+      await use({ page, host, errors, requests })
+      // Every journey ends clean: no script error, no refused resource, nothing requested off the prefix.
+      expect(errors).toEqual([])
+      expect(requests.filter(url => !url.startsWith(host.url))).toEqual([])
+      expect(await page.evaluate(() => (window as any).violations).catch(() => [])).toEqual([])
+    } finally { host.close() }
+  },
+})
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Console navigation' })
+const rows = (page: Page) => page.getByRole('table', { name: 'Items' }).getByRole('rowheader')
+const pathOf = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search
+const apiCalls = (host: Host) => host.log.filter(line => line.includes(prefix + 'api/'))
+
+async function openItems({ page, host }: Fixture) {
+  await page.goto(host.url + 'overview')
+  await nav(page).getByRole('link', { name: 'Items', exact: true }).click()
+  await expect(rows(page)).toHaveText(['Tent', 'Anchor', 'Lantern'])
+}
+
+test('the standalone host loads from a prefix under a strict policy with one runtime', async ({ app }) => {
+  const { page, host, requests } = app
+  const response = await page.goto(host.url + 'overview')
+  expect(response?.headers()['content-security-policy']).toBe(policy)
+  expect(response?.headers()['content-security-policy']).not.toMatch(/unsafe-|\*|data:/)
+  await expect(page.getByRole('heading', { name: 'Overview', level: 2 })).toBeVisible()
+  await expect(page.getByText('Field supplies', { exact: true })).toBeVisible()
+  // The console only lists what the caller may use.
+  await expect(nav(page).getByRole('link')).toHaveText(['Overview', 'Items', 'Edit item'])
+  await expect(page.getByText('Administration')).toHaveCount(0)
+
+  const scripts = () => requests.filter(url => url.endsWith('.js')).length
+  const before = scripts()
+  await nav(page).getByRole('link', { name: 'Items', exact: true }).click()
+  await expect(rows(page)).toHaveText(['Tent', 'Anchor', 'Lantern'])
+  // The table is a separate module that loads the first time the view opens, not with the page.
+  expect(scripts()).toBeGreaterThan(before)
+  expect(pathOf(page)).toBe(prefix + 'items')
+  expect(await page.evaluate(() => (window as any).litElementVersions?.length)).toBe(1)
+  // Constructed style sheets carry the shadow styles: there is no inline style element to refuse.
+  expect(await page.evaluate(() => document.querySelector('vertique-console')!.shadowRoot!.adoptedStyleSheets.length)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => (window as any).violations)).toEqual([])
+})
+
+test('the bare prefix opens the first view the caller may use', async ({ app }) => {
+  const { page, host } = app
+  await page.goto(host.url)
+  await expect(rows(page)).toHaveText(['Tent', 'Anchor', 'Lantern'])
+  expect(pathOf(page)).toBe(prefix + 'items')
+})
+
+test('a deep link under the prefix opens its view, and a view the caller may not use stays closed', async ({ app }) => {
+  const { page, host } = app
+  await page.goto(host.url + 'items')
+  await expect(rows(page)).toHaveText(['Tent', 'Anchor', 'Lantern'])
+  // The administration view requires an action nobody granted: it is not mounted, however it is reached.
+  await page.goto(host.url + 'admin')
+  await expect(page.getByRole('main').getByRole('heading', { name: "This destination isn't available" })).toBeVisible()
+})
+
+test('the table shows the server order and asks the server to filter, sort and page', async ({ app }) => {
+  const { page, host } = app
+  await openItems(app)
+  const table = page.getByRole('table', { name: 'Items' })
+
+  // Sorting is the server's: the table only reports the request and marks the heading.
+  const name = table.getByRole('columnheader', { name: 'Name' })
+  await name.getByRole('button').click()
+  await expect(name).toHaveAttribute('aria-sort', 'ascending')
+  await expect(rows(page)).toHaveText(['Anchor', 'Bottle', 'Compass'])
+  await name.getByRole('button').click()
+  await expect(name).toHaveAttribute('aria-sort', 'descending')
+  await expect(rows(page)).toHaveText(['Tent', 'Stove', 'Rope'])
+  expect(apiCalls(host).some(line => line.includes('sort=name%3Aasc') || line.includes('sort=name:asc'))).toBe(true)
+
+  // Paging uses the server's opaque cursor and keeps the order.
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(rows(page)).toHaveText(['Lantern', 'Kettle', 'Compass'])
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(rows(page)).toHaveText(['Bottle', 'Anchor'])
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveAttribute('aria-disabled', 'true')
+  await page.getByRole('button', { name: 'Previous' }).click()
+  await expect(rows(page)).toHaveText(['Lantern', 'Kettle', 'Compass'])
+
+  // A filter is applied by the server, then ordered by it, never by the page.
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('closed')
+  await page.getByRole('button', { name: 'Apply filters' }).click()
+  await expect(rows(page)).toHaveText(['Compass', 'Bottle', 'Anchor'])
+  expect(apiCalls(host).some(line => line.includes('status=closed'))).toBe(true)
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(rows(page)).toHaveText(['Tent', 'Stove', 'Rope'])
+
+  // Hiding a column changes the columns, not the rows.
+  const before = await rows(page).allTextContents()
+  await page.getByText('Columns', { exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Owner' }).uncheck()
+  await expect(table.getByRole('columnheader', { name: 'Owner' })).toHaveCount(0)
+  expect(await rows(page).allTextContents()).toEqual(before)
+})
+
+test('a form validates in the browser, shows a server refusal on its field and submits the exact value', async ({ app }) => {
+  const { page, host } = app
+  await openItems(app)
+  await page.getByRole('button', { name: 'Tent', exact: true }).click()
+  await expect(page).toHaveURL(host.url + 'edit?id=it-1')
+  const name = page.getByRole('textbox', { name: 'Name' })
+  await expect(name).toHaveValue('Tent')
+  await expect(page.getByRole('textbox', { name: 'Amount' })).toHaveValue('120.50')
+  const posts = () => host.log.filter(line => line.startsWith('POST'))
+
+  // The form refuses a draft that breaks its own schema, and nothing is sent.
+  await name.fill('ab')
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Fix the highlighted fields.' })).toBeVisible()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(posts()).toEqual([])
+
+  // A rule only the server knows comes back as a problem and lands on the field.
+  await name.fill('Anchor')
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Not saved' })).toBeVisible()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(posts()).toHaveLength(1)
+
+  // A valid draft goes out once, with the money amount still a string.
+  await name.fill('Tent tarp')
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+  expect(posts()).toHaveLength(2)
+  const sent = await page.evaluate(() => (window as any).consumerEvidence.seen.filter((call: any) => call.method === 'POST').pop())
+  expect(sent.operation).toBe('items.write')
+  expect(sent.path).toBe('/items/it-1')
+  expect(JSON.parse(sent.body)).toMatchObject({ name: 'Tent tarp', status: 'open', amount: '120.50' })
+  expect(typeof JSON.parse(sent.body).amount).toBe('string')
+
+  // A reload at the same address restores the view from the route alone.
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Tent tarp')
+})
+
+test('the console is operable from the keyboard: search, open, navigate', async ({ app }) => {
+  const { page, host } = app
+  await page.goto(host.url + 'overview')
+  await page.getByRole('heading', { name: 'Overview', level: 2 }).waitFor()
+  await page.keyboard.press('ControlOrMeta+k')
+  const search = page.getByRole('combobox', { name: 'Search destinations and commands' })
+  await expect(search).toBeFocused()
+  await search.fill('items')
+  await expect(page.getByRole('option', { name: /Items/ }).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(rows(page)).toHaveText(['Tent', 'Anchor', 'Lantern'])
+  expect(pathOf(page)).toBe(prefix + 'items')
+  // The skip link moves focus into the main region.
+  await page.getByRole('link', { name: 'Skip to content' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+})
+
+test('back and forward follow the console route under the prefix', async ({ app }) => {
+  const { page, host } = app
+  await openItems(app)
+  await nav(page).getByRole('link', { name: 'Overview' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview', level: 2 })).toBeVisible()
+  await page.goBack()
+  await expect(rows(page)).toHaveText(['Tent', 'Anchor', 'Lantern'])
+  expect(pathOf(page)).toBe(prefix + 'items')
+  await page.goForward()
+  await expect(page.getByRole('heading', { name: 'Overview', level: 2 })).toBeVisible()
+  expect(new URL(page.url()).origin).toBe(host.origin)
+})
+
+// The negative control. Proves the policy is enforced and the checks above can fail: a page that breaks the
+// policy three ways must report violations, run no inline code, and be left unstyled by the inline style.
+test('a page that breaks the policy is refused and the violations are seen', async ({ page }) => {
+  const host = await builtConsumerHost()
+  try {
+    await page.addInitScript(() => {
+      Object.assign(window, { violations: [] as string[] })
+      document.addEventListener('securitypolicyviolation', event => (window as any).violations.push(event.violatedDirective))
+    })
+    const response = await page.goto(host.url + 'blocked/')
+    expect(response?.headers()['content-security-policy']).toBe(policy)
+    await expect.poll(() => page.evaluate(() => (window as any).violations.length)).toBeGreaterThanOrEqual(3)
+    const directives = await page.evaluate(() => (window as any).violations as string[])
+    expect(directives.some(name => name.startsWith('script-src'))).toBe(true)
+    expect(directives.some(name => name.startsWith('style-src'))).toBe(true)
+    expect(await page.evaluate(() => (window as any).inlineScriptRan)).toBeFalsy()
+    expect(await page.evaluate(() => getComputedStyle(document.body).display)).not.toBe('none')
+  } finally { host.close() }
+})

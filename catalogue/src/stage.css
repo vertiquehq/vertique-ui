@@ -1,0 +1,71 @@
+/* Catalogue furniture only: the stage and the panel beside it. Packaged elements style themselves; the
+   stage sets only the documented host controls (color-scheme, --vq-theme-* through [data-brand]). */
+@import '../../examples/standalone/src/theme-ember.css';
+
+.vqs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: 1rem;
+  align-items: start;
+  box-sizing: border-box;
+  padding: 1rem;
+  min-block-size: 24rem;
+  color-scheme: light dark;
+  background: var(--vq-theme-bg, light-dark(#f7f9fb, #0a0d10));
+  color: var(--vq-theme-ink, light-dark(#14181d, #e9ebed));
+  font: 0.875rem/1.45 var(--vq-theme-font, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif);
+}
+.vqs[data-theme='light'] { color-scheme: light; }
+.vqs[data-theme='dark'] { color-scheme: dark; }
+.vqs-stage { min-inline-size: 0; display: grid; gap: 1rem; }
+.vqs[data-layout='columns'] .vqs-stage { grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+.vqs-panel {
+  min-inline-size: 0;
+  border: 1px solid var(--vq-theme-line-strong, light-dark(#6c737a, #7b828a));
+  border-radius: 0.375rem;
+  background: var(--vq-theme-panel, light-dark(#ffffff, #13171b));
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+}
+.vqs-panel h3, .vqs-panel h4 { margin: 0.25rem 0 0.5rem; font-size: 0.875rem; }
+.vqs-panel h4 { margin-block-start: 1rem; color: var(--vq-theme-muted, light-dark(#4f555b, #bcc1c6)); }
+.vqs-panel :is(button, select) {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--vq-theme-line-strong, light-dark(#6c737a, #7b828a));
+  border-radius: 0.25rem;
+  padding: 0.3rem 0.6rem;
+  margin: 0 0.35rem 0.35rem 0;
+}
+.vqs-panel :is(button, select):focus-visible { outline: 3px solid var(--vq-theme-focus, light-dark(#1f68a8, #6fb4e6)); outline-offset: 2px; }
+.vqs-panel fieldset { border: 0; padding: 0; margin: 0; }
+.vqs-panel legend { font-weight: 600; padding: 0; margin-block-end: 0.4rem; }
+.vqs-panel label { display: block; margin-block-end: 0.35rem; }
+.vqs-panel ol { margin: 0; padding-inline-start: 1.1rem; }
+.vqs-panel code { font-size: 0.75rem; overflow-wrap: anywhere; }
+.vqs-muted, .vqs-note { color: var(--vq-theme-muted, light-dark(#4f555b, #bcc1c6)); }
+.vqs-narrow { inline-size: 20rem; max-inline-size: 100%; border: 1px dashed var(--vq-theme-line-strong, light-dark(#6c737a, #7b828a)); }
+@media (max-width: 52rem) { .vqs { grid-template-columns: minmax(0, 1fr); } }
+
+.vqs-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem; }
+.vqs-swatches > div { display: flex; align-items: center; gap: 0.5rem; }
+.vqs-swatches svg { flex: none; }
+.vqs-stage table { border-collapse: collapse; }
+.vqs-stage :is(th, td) { text-align: start; padding: 0.25rem 0.75rem 0.25rem 0; }
+.vqs-stage tr[data-pass='no'] td:nth-child(3) { color: var(--vq-theme-danger, light-dark(#b3261e, #ff8f84)); font-weight: 600; }
+
+.vqs-docs { padding: 1rem; font: 0.875rem/1.5 var(--vq-theme-font, ui-sans-serif, system-ui, sans-serif); }
+.vqs-docs [role='tablist'] { display: flex; gap: 0.5rem; margin-block-end: 0.5rem; }
+.vqs-docs [role='tab'] { font: inherit; padding: 0.4rem 0.8rem; border: 1px solid #6c737a; border-radius: 0.375rem; background: transparent; color: inherit; cursor: pointer; }
+.vqs-docs [role='tab'][aria-selected='true'] { background: #1f68a8; border-color: #1f68a8; color: #fff; }
+.vqs-docs pre { margin: 0 0 0.5rem; padding: 0.75rem 1rem; overflow-x: auto; background: rgba(127, 127, 127, 0.12); border-radius: 0.375rem; }
+.vqs-docs table { border-collapse: collapse; inline-size: 100%; }
+.vqs-docs :is(th, td) { text-align: start; padding: 0.4rem 0.75rem 0.4rem 0; border-block-end: 1px solid rgba(127, 127, 127, 0.35); vertical-align: top; }
+.vqs-docs caption { text-align: start; font-weight: 600; padding-block-end: 0.5rem; }
+.vqs-icons { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; }
+.vqs-icons li { display: flex; align-items: center; gap: 0.5rem; }
+.vqs-icons span { inline-size: 1.25rem; block-size: 1.25rem; display: inline-flex; }
+.vqs-cell { padding: 0.75rem; }
+.vqs-host { padding: 1rem; }
+.vqs-host section { padding: 1rem; margin-block-end: 1rem; border: 1px solid var(--vq-line-strong); }
