@@ -1,12 +1,14 @@
-import { css } from 'lit';
+import { css, LitElement } from 'lit';
 import { describe, expect, it } from 'vitest';
-import { sharedStyles, UiElement } from '../../main/ts/index.js';
+import { sharedStyles, withUiContext } from '../../main/ts/index.js';
+
+const UiElement = withUiContext(LitElement, host => host.requestUpdate());
 
 // An application-style subclass. This file is type-checked by `tsc`: it proves that a static styles array,
 // static properties, a declared reactive field and the protected members compile under strict mode.
 class Probe extends UiElement {
-  static override styles = [sharedStyles, css`:host { display: block; }`];
-  static override properties = { taskId: { type: String } };
+  static override styles = [...sharedStyles(), css`:host { display: block; }`];
+  static override properties = { context: { attribute: false, noAccessor: true }, taskId: { type: String } };
   declare taskId?: string;
 
   constructor() {
@@ -35,12 +37,13 @@ class Probe extends UiElement {
 }
 
 describe('UiElement subclass contract', () => {
-  it('accepts a styles array that includes the shared styles', () => {
+  it('can declare styles without a browser at import time', () => {
     expect(Array.isArray(Probe.styles)).toBe(true);
-    expect(Probe.styles).toContain(sharedStyles);
+    expect(sharedStyles()).toEqual([]); // No browser document in the Node consumer.
+    expect(Probe.styles).toHaveLength(1);
   });
 
-  it('inherits the reactive context property without the subclass spreading it', () => {
+  it('declares context as a property without an attribute', () => {
     // observedAttributes finalizes the class, which merges inherited and own properties.
     void Probe.observedAttributes;
     expect(Probe.elementProperties.has('context')).toBe(true);

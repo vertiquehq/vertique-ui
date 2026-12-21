@@ -39,7 +39,7 @@ Give every UI artifact the **same version**. A mixed set is rejected at start-up
 | --- | --- | --- |
 | `vertique-ui-core` | `ui-core` | Context, locale, transport and the `UiAssets` class. Always selected |
 | `vertique-ui-design` | `ui-design` | Tokens, icons and `theme.css` |
-| `vertique-ui-components` | `ui-components` | `UiElement`, shared styles and the confirmation dialog |
+| `vertique-ui-components` | `ui-components` | `withUiContext`, `sharedStyles()`, `icon` and the confirmation dialog |
 | `vertique-ui-forms` | `ui-forms` | `<vertique-form>` |
 | `vertique-ui-table` | `ui-table` | `<vertique-table>` |
 | `vertique-ui-console` | `ui-console` | `<vertique-console>` |

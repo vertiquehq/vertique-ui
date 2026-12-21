@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@vertique/ui-core": "0.1.0",
-    "@vertique/ui-design": "0.1.0",
-    "lit": "3.3.3"
+    "@vertique/ui-design": "0.1.0"
   }
 }

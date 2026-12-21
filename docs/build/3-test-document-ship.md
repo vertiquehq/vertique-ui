@@ -38,6 +38,7 @@ The [theme test](../../examples/standalone/src/contrast.test.ts) checks both lig
 ## 2 · Show it in the catalogue
 
 A story gives your element a place to be seen in every state: loading, empty, error, forbidden, long text, narrow, right to left.
+The catalogue's own harness is built with Lit, but the element under test is not: a plain DOM view mounts and is checked the same way.
 
 - Mount through the catalogue's `staged()` helper, which provides the toolbar's theme, brand, direction, language and time zone, a
   persona with a role, the request log and the event recorder.

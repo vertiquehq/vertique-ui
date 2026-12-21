@@ -27,7 +27,7 @@ pnpm --filter @vertique/example test      # server rules and theme contrast
 | --- | --- |
 | `src/main.ts` | The host: context, console, routing, controls, session end |
 | `src/shop.ts` | The in-memory server. A real application replaces it with its own request handler |
-| `src/returns-element.ts`, `src/returns.ts` | The list-and-detail element and the view that mounts it |
+| `src/returns-element.ts`, `src/returns.ts` | The list-and-detail element (written with Lit through `withUiContext(LitElement, …)`) and the view that mounts it |
 | `src/open-return.ts`, `src/quantity-widget.ts` | A generated form and a custom field widget |
 | `src/theme-ember.css`, `src/page.css` | A complete alternate theme and the page layout |
 | `index.html` | One element and one script; no inline script or style |

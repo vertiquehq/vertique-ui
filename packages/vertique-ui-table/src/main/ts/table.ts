@@ -5,12 +5,12 @@
 // person does as events. The server and the host's client own queries and cursors, so no cursor ever
 // reaches the table.
 
-import { css, html, nothing } from 'lit'
+import { LitElement, css, html, nothing } from 'lit'
 import type { PropertyValues, TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { defineElement } from '@vertique/ui-core'
 import type { UiContext } from '@vertique/ui-core'
-import { icon, sharedStyles, UiElement } from '@vertique/ui-components'
+import { icon, sharedStyles, withUiContext } from '@vertique/ui-components'
 import { TableModel } from './table-model.js'
 import {
   ariaSortOf,
@@ -83,8 +83,8 @@ export interface VertiqueTableElement extends HTMLElement {
 const NO_FILTER_VALUES: Readonly<Record<string, string>> = Object.freeze({})
 const NO_COLUMNS: readonly TableColumn[] = []
 
-class VertiqueTable extends UiElement {
-  static override styles = [sharedStyles, css`
+class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate()) {
+  static override styles = [...sharedStyles(), css`
     :host { display: block; }
     .table-wrap { border: 1px solid var(--vq-line); }
     th.numeric, td.numeric { text-align: end; font-variant-numeric: tabular-nums; }
@@ -128,6 +128,7 @@ class VertiqueTable extends UiElement {
     @media (forced-colors: active) { .table-wrap { border-color: CanvasText; } tr.current > * { outline: 2px solid Highlight; outline-offset: -2px; } }
   `]
   static override properties = {
+    context: { attribute: false, noAccessor: true },
     caption: { type: String },
     columns: { attribute: false },
     rows: { attribute: false },

@@ -3,36 +3,36 @@
 > **Status:** Alpha
 > **Package:** `@vertique/ui-components`
 > **Artifact:** `dev.vertique:vertique-ui-components`
-> **Depends on:** `@vertique/ui-core`, `@vertique/ui-design`, `lit`
+> **Depends on:** `@vertique/ui-core`, `@vertique/ui-design`
 
-The base class and shared pieces for building elements that follow the context, the theme and the language.
+Build a context-aware element with the browser's own DOM or your preferred renderer. Importing the package registers no elements.
 
 ---
 
 ## When To Use It
 
-Import it when you write your own element or view. An application that only uses the console, forms and table does not import it directly.
+Use this package when writing an element or asking for confirmation in a view. Applications using only the packaged console, table or forms can use their registration functions directly.
 
 ---
 
 ## Core Concepts
 
-### UiElement
+### Context lifecycle
 
-`UiElement` subscribes to the context when the element connects and releases everything when it leaves, when the context is replaced
-or when it is disposed. It redraws on a language change and sets `lang` and `dir` on the host. Helpers: `t(key, english, args)`,
-`can(action)`, `emit(name, detail)`, `ticket(channel, resource)`. Override `onContextChanged`, `onInvalidated(key)` and
-`onDisconnect`.
+Extend `withUiContext(HTMLElement)` for a native element. Assign its `context` property, including before upgrade if needed.
+The element subscribes on connection, detaches on removal or replacement and restores its original language and direction when the context ends.
+Override `onContextChanged()` for connection, replacement and disposal. Redraw translated text in `onLocaleChanged()`.
+Use `onInvalidated(key, reason)` to clear affected data and `onDisconnect()` to release host resources.
 
 ### Tickets
 
-A `SessionTicket` is current only while the element is attached to the same live context, nothing newer was issued on its channel and
-the keyed resource was not invalidated. Check `ticket.current()` before applying any asynchronous result.
+A `SessionTicket` remains current only while attached to the same live context and until a newer request on its channel or invalidation of the keyed resource. Pass its `signal` to the request and check `ticket.current()` before applying the answer.
 
-### Shared styles and dialogs
+### Styles and confirmations
 
-`sharedStyles` carries the token-based look of buttons, fields, notices and views. `confirmAction(invoker, options)` shows a native
-dialog and resolves `false` for Escape, Cancel, a click outside or the invoker leaving the page; focus returns to the invoker.
+Assign `shadowRoot.adoptedStyleSheets = sharedStyles()` to adopt the token-based styles. The function returns an empty list outside browsers with constructable stylesheet support. Add your own sheets after the shared ones.
+
+`confirmAction(host, options)` opens a native dialog. It resolves to true only on explicit confirmation. Escape, Cancel, a click outside or removal of the host dismisses it. A destructive prompt focuses Cancel first.
 
 ---
 
@@ -40,28 +40,29 @@ dialog and resolves `false` for Escape, Cancel, a click outside or the invoker l
 
 | Name | Role |
 | --- | --- |
-| `UiElement` | Context-aware base element |
+| `withUiContext`, `ContextElement` | Element mixin and its instance type |
 | `SessionTicket` | Stale-result guard |
-| `sharedStyles` | Shared element styles |
+| `sharedStyles()` | Native stylesheets for a shadow root |
 | `confirmAction`, `ConfirmOptions` | Accessible confirmation dialog |
-| `icon` | Re-export of the design package's icon helper |
+| `icon(name)` | A fresh decorative SVG node, or `null` without a document |
 
 ---
 
 ## Extension Points
 
-- Subclass `UiElement` and register with `defineElement` from `@vertique/ui-core`.
-- Add your own styles after `sharedStyles`; read tokens, never fixed colours.
+- Register your subclass with `defineElement` from `@vertique/ui-core`. Use `t`, `can`, `date`, `emit` and `ticket` from within the subclass.
+- For a renderer with its own element base, pass that base and an optional redraw callback to `withUiContext`. The callback receives the host and, on context assignment, a change object with the previous context. Call the superclass methods if overriding browser connection callbacks.
 
 ---
 
 ## Dependencies
 
-`@vertique/ui-core`, `@vertique/ui-design`, `lit`. This package is public API, including what earlier releases kept under an internal path.
+The public element contract uses DOM types and the core context. Icons and tokens come from the design package. No rendering library is required.
 
 ---
 
 ## Common Mistakes
 
-- **Applying a result without checking the ticket.** A slower, older answer overwrites a newer one.
-- **Raising an event for a property the host set.** Events mean a person's intent.
+- **Applying a result without checking the ticket.** A slower, older answer can overwrite a newer one.
+- **Raising an event for a property the host set.** Events represent a person's intent.
+- **Shadowing the context accessor.** Do not declare `context` as an initialized instance field.

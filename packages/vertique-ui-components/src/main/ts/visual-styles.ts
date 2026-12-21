@@ -5,12 +5,11 @@
 // rather than by the viewport, outline and border (never shadow alone) for focus and selection so
 // forced colours keep them visible.
 
-import { css, unsafeCSS, type CSSResult } from 'lit';
 import { tokenDeclarations } from '@vertique/ui-design';
 
-const tokens = unsafeCSS(tokenDeclarations());
+const tokens = tokenDeclarations();
 
-export const sharedStyles: CSSResult = css`
+export const sharedCss: string = `
   :host {
     ${tokens}
     display: block;
@@ -566,7 +565,7 @@ export const sharedStyles: CSSResult = css`
   }
 `;
 
-export const dialogStyles: CSSResult = css`
+export const dialogCss: string = `
   dialog {
     inline-size: min(32rem, calc(100vw - 2rem));
     max-block-size: calc(100dvh - 2rem);
@@ -617,3 +616,16 @@ export const dialogStyles: CSSResult = css`
     }
   }
 `;
+
+let sheet: CSSStyleSheet | undefined;
+
+/** A fresh adoption list, backed by one shared sheet. No DOM is needed during server imports. */
+export function sharedStyles(): CSSStyleSheet[] {
+  if (typeof CSSStyleSheet === 'undefined' || !CSSStyleSheet.prototype.replaceSync) return [];
+  if (!sheet) {
+    const styles = new CSSStyleSheet();
+    styles.replaceSync(sharedCss);
+    sheet = styles;
+  }
+  return [sheet];
+}

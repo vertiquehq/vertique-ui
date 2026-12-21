@@ -3,7 +3,7 @@
 > **Status:** Alpha
 > **Package:** `@vertique/ui-design` (and `@vertique/ui-design/theme.css`)
 > **Artifact:** `dev.vertique:vertique-ui-design`
-> **Depends on:** `@vertique/ui-core`, `lit`
+> **Depends on:** `@vertique/ui-core`
 
 The design tokens, the default theme stylesheet and the icon set the other packages draw with.
 
@@ -32,8 +32,17 @@ assert every text pair.
 
 ### Icons
 
-`icon(name)` returns a Lit template for a named Lucide icon; `iconNames` lists the supported names. Icons are decorative unless the
-host adds a text label.
+`icon(name)` returns a new `<svg>` element (`SVGSVGElement`) for a named Lucide icon; `iconNames` lists the supported names. Append it
+to your own DOM, for example `button.append(icon('check') ?? '')`. Each call builds a fresh element, so never share one between
+parents.
+
+- **Unknown names** draw a plain circle, so layout never shifts.
+- **No document** (server-side rendering, or a non-browser test) returns `null`. Pass a `Document` as the second argument to build
+  in another document.
+- **Accessibility.** Icons are decorative (`aria-hidden`, not focusable): pair them with visible text or an accessible name on the host.
+- **Right-to-left.** Directional icons carry `data-flip`; the host's styles mirror `.icon[data-flip]` in right-to-left.
+- **Safe by construction.** Elements are created with `createElementNS` from the bundled icon data, with allowlisted presentation
+  attributes only: no markup strings, inline styles, links or scripts. Importing the module touches no DOM.
 
 ---
 
@@ -56,7 +65,7 @@ host adds a text label.
 
 ## Dependencies
 
-`@vertique/ui-core`, `lit`. The build bundles icons from `lucide`.
+`@vertique/ui-core`. The build bundles icons from `lucide`; the icon set needs no UI framework.
 
 ---
 

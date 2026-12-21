@@ -1,17 +1,20 @@
 // <shop-returns>: a view the application wrote, built only on public exports.
 //
 //   @vertique/ui-core        defineElement, UiContext, the transport helpers
-//   @vertique/ui-components  UiElement (context lifecycle), sharedStyles, confirmAction
+//   @vertique/ui-components  withUiContext (context lifecycle), sharedStyles, confirmAction
 //   @vertique/ui-table       <vertique-table>
 //
 // The table shows the rows in the order the shop sent them and reports what the person did. This
 // element owns everything else: the request, the cursors, the permissions and the cleanup.
+//
+// It renders with Lit, which is the application's choice: withUiContext works on any custom element,
+// and the second argument says how this element redraws.
 
-import { css, html, nothing } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { defineElement } from '@vertique/ui-core'
 import type { UiContext } from '@vertique/ui-core'
 import { query, segment } from '@vertique/ui-core/transport'
-import { confirmAction, sharedStyles, UiElement } from '@vertique/ui-components'
+import { confirmAction, sharedStyles, withUiContext } from '@vertique/ui-components'
 import { registerTable } from '@vertique/ui-table'
 import type {
   TableColumn,
@@ -53,8 +56,8 @@ type Phase =
 
 const NOTHING_FOUND = 'No returns match.'
 
-class ShopReturns extends UiElement {
-  static override styles = [sharedStyles, css`
+class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()) {
+  static override styles = [...sharedStyles(), css`
     :host { display: block; }
     .detail-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.75rem; }
     dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
@@ -63,6 +66,7 @@ class ShopReturns extends UiElement {
   `]
 
   static override properties = {
+    context: { attribute: false, noAccessor: true },
     returnId: { attribute: false },
     phase: { state: true },
     rows: { state: true },

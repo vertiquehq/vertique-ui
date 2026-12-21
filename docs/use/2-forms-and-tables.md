@@ -95,7 +95,7 @@ table.selectable = true
 - **Set `busy`** while you load. The table keeps its rows, marks itself busy and ignores paging requests.
 - **A row is a plain record.** Declare it as a TypeScript `type`, not an `interface`, so it is assignable to a record.
 - **A cell is text.** Use a column's `cell` function to format a value; it is drawn as text, never as markup.
-- **Ignore a stale answer.** The example's `UiElement.ticket()` marks a request stale when a newer one starts or the context changes, so
+- **Ignore a stale answer.** The `ticket()` method that `withUiContext` adds marks a request stale when a newer one starts or the context changes, so
   a slow first page can never overwrite a fast second page.
 
 ## Check it

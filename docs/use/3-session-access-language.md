@@ -64,7 +64,7 @@ context.invalidate('returns:r-1001')     // or one resource
 ```
 
 Keys are `:`-separated paths: invalidating a parent invalidates its children. An element that issued a request through
-`UiElement.ticket(channel, key)` finds the ticket stale and drops a late answer, so a slow read can never restore what was just
+`ticket(channel, key)`, which `withUiContext` adds to an element, finds the ticket stale and drops a late answer, so a slow read can never restore what was just
 revoked. `context.begin(key)` and `context.end(key)` hold one command per resource across every view on the context.
 
 ## Language, direction and time zone

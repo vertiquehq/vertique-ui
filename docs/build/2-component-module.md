@@ -30,16 +30,15 @@ shop-ui/
   "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
   "dependencies": {
     "@vertique/ui-core": "0.1.0",
-    "@vertique/ui-components": "0.1.0",
-    "lit": "3.3.3"
+    "@vertique/ui-components": "0.1.0"
   },
   "customElements": "dist/custom-elements.json"
 }
 ```
 
 - **One entry.** `exports` lists every file a consumer may import. Anything not listed is private, whatever its path.
-- **Exact versions.** The foundation packages are built and tested as one set. Pin them exactly, and let the application own `lit`:
-  two copies of Lit break the shared-styles and directive checks.
+- **Exact versions.** The foundation packages are built and tested as one set. Pin them exactly. A module of plain DOM elements needs
+  no other runtime dependency. If yours renders with Lit, pin `lit` as a runtime dependency. Keep its types out of the public interface.
 - **`sideEffects: false`.** Importing the module must define nothing. That is what lets a bundler drop what you do not use.
 
 ## 3 · Register, never auto-register
@@ -77,16 +76,16 @@ declare global {
 | Pure helpers (schema builders, formatters) | Testable and reusable without a DOM. |
 | *Not* styles, private classes, rendering helpers | They are not API; exporting them freezes them. |
 
-Reuse `sharedStyles` and the `--vq-*` tokens. Use no colour, font or size that is not a token or derived from one, and your
+Reuse `sharedStyles()` (a list of native stylesheets) and the `--vq-*` tokens. Use no colour, font or size that is not a token or derived from one, and your
 element follows the host's theme, mode, brand and direction for free ([Theme and brand](../use/5-theme-and-brand.md)).
 
 ## 5 · Build it
 
-Build the package as an ES module that keeps `lit` and the foundation packages external (the host's import map or bundler resolves
+Build the package as an ES module that keeps the foundation packages (and `lit`, if you use it) external (the host's import map or bundler resolves
 them), and emit declarations beside it. Use [`@vertique/ui-build`](../../packages/vertique-ui-build/README.md) for this step.
 The [foundation build](../../tooling/build.mjs) shows how to supply the package and element configuration. Check the result with the same rules the foundation applies:
 
-- every import in `dist` is `lit`, a foundation package or a file in the same package;
+- every import in `dist` is a foundation package, `lit` (only when your elements use it) or a file in the same package;
 - `dist/index.d.ts` references nothing that is not exported;
 - importing `dist/index.js` in a clean page defines no element.
 
@@ -126,7 +125,7 @@ it once at startup.
 
 ## Common mistakes
 
-- **Bundling `lit` or a foundation package into your output.** Two copies cause subtle failures; keep them external.
+- **Bundling a foundation package, or `lit` when you use it, into your output.** Two copies cause subtle failures; keep them external.
 - **Defining the element on import.** It breaks tree-shaking and makes tests order-dependent.
 - **Deep imports** such as `@vertique/ui-core/src/context` can break on upgrade. Use the package exports.
 - **A tag with no prefix of your own.** Collisions with another module are guaranteed eventually.

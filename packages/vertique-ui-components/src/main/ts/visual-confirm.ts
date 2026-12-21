@@ -5,8 +5,7 @@
 // constructable sheets, never injected <style> or inline style. It settles exactly once, resolves
 // false when the invoker disappears, and returns focus to the invoker or a surviving fallback.
 
-import { adoptStyles } from 'lit';
-import { dialogStyles, sharedStyles } from './visual-styles.js';
+import { dialogCss, sharedStyles } from './visual-styles.js';
 
 export interface ConfirmOptions {
   readonly title: string;
@@ -78,14 +77,23 @@ export function confirmAction(host: HTMLElement, options: ConfirmOptions): Promi
     return Promise.resolve(false);
   }
   ensureDefined();
-  open.add(host);
   const invoker = deepActiveElement();
 
   return new Promise<boolean>((resolve) => {
     const id = `vq-confirm-${(sequence += 1)}`;
     const wrapper = document.createElement(TAG) as HTMLElement & { onRemoved?: () => void };
     const shadow = wrapper.attachShadow({ mode: 'open' });
-    adoptStyles(shadow, [sharedStyles, dialogStyles]);
+    // Keep the native dialog available on hosts without constructable sheets.
+    try {
+      const base = sharedStyles();
+      if (base.length) {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(dialogCss);
+        shadow.adoptedStyleSheets = [...base, sheet];
+      }
+    } catch {
+      // A host can also reject sheet adoption. Use browser styling under the same policy.
+    }
 
     const direction = getComputedStyle(host).direction;
     wrapper.setAttribute('dir', direction === 'rtl' ? 'rtl' : 'ltr');
@@ -179,6 +187,7 @@ export function confirmAction(host: HTMLElement, options: ConfirmOptions): Promi
 
     try {
       const mount: ParentNode = host.shadowRoot ?? host;
+      open.add(host);
       mount.append(wrapper);
       dialog.showModal();
       (options.danger ? cancel : confirm).focus();

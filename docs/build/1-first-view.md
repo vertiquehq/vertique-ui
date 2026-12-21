@@ -3,29 +3,43 @@
 **Goal:** a view of your own that the console lists beside any other, that cleans up after itself, and that needs nothing from the
 Vertique packages but their public exports.
 
-**You need:** `@vertique/ui-core` (for `defineView` and `UiContext`), `@vertique/ui-components` (for `UiElement`) and **your own data
+**You need:** `@vertique/ui-core` (for `defineView` and `UiContext`), `@vertique/ui-components` (for `withUiContext`) and **your own data
 client**. The foundation owns no domain. The finished versions are in the example:
 [`returns.ts`](../../examples/standalone/src/returns.ts) and [`returns-element.ts`](../../examples/standalone/src/returns-element.ts).
 The catalogue's *Authoring* page mounts a smaller one beside it.
 
 ## 1 · The smallest element
 
-An element extends `UiElement`. The base class subscribes to the context when the element connects, releases everything when it
-leaves or when the context is replaced or disposed, redraws when the language changes, and keeps `lang` and `dir` on the host.
+An element is plain DOM. It extends `withUiContext(HTMLElement)`, and the mixin subscribes to the context when the element
+connects, releases everything when it leaves or when the context is replaced or disposed, calls your hooks when the context or
+the language changes, and keeps `lang` and `dir` on the host. No rendering library is required.
 
 ```ts
-import { html } from 'lit'
-import { sharedStyles, UiElement } from '@vertique/ui-components'
+import { sharedStyles, withUiContext } from '@vertique/ui-components'
 
-class HelloShop extends UiElement {
-  static override styles = [sharedStyles]
+class HelloShop extends withUiContext(HTMLElement) {
+  readonly #shadow = this.attachShadow({ mode: 'open' })
 
-  protected override render(): unknown {
-    return html`
-      <section class="view">
-        <header class="view-head"><div><h2>${this.t('hello.title', 'Hello, shop')}</h2></div></header>
-        <p>${this.t('hello.can', 'Can approve returns: {answer}', { answer: this.can('shop.returns.approve') ? 'yes' : 'no' })}</p>
-      </section>`
+  constructor() {
+    super()
+    this.#shadow.adoptedStyleSheets = sharedStyles()
+  }
+
+  protected override onContextChanged(): void {
+    this.draw()                              // also runs on connect, before any context arrives
+  }
+
+  protected override onLocaleChanged(): void { this.draw() }
+
+  draw(): void {
+    const view = document.createElement('section')
+    view.className = 'view'
+    const title = document.createElement('h2')
+    title.textContent = this.t('hello.title', 'Hello, shop')
+    const answer = document.createElement('p')
+    answer.textContent = this.t('hello.can', 'Can approve returns: {answer}', { answer: this.can('shop.returns.approve') ? 'yes' : 'no' })
+    view.append(title, answer)
+    this.#shadow.replaceChildren(view)       // one call replaces the old drawing; nothing is left to clean up
   }
 }
 ```
@@ -34,6 +48,11 @@ class HelloShop extends UiElement {
 - `this.can(action)` is the one permission check. It answers `false` once the context is disposed.
 - `this.emit(name, detail)` raises a bubbling, composed event. Raise events for a person's **intent** only, never for a property you were given.
 - Override `onContextChanged()`, `onInvalidated(key)` and `onDisconnect()` for the lifecycle. Do not add your own `connectedCallback` listeners.
+- Set text with `textContent` and never build markup from a string; a cell, label or notice is text, never HTML.
+- **Prefer Lit?** Use it: `class HelloShop extends withUiContext(LitElement, host => host.requestUpdate())`, with
+  `static override styles = sharedStyles()` and `context: { attribute: false, noAccessor: true }` in `static properties`.
+  The example's `returns-element.ts` is written this way.
+  Nothing in the packages forces a rendering library on your elements.
 
 ## 2 · Describe it as a view
 
@@ -82,7 +101,7 @@ async #load(): Promise<void> {
   })
   if (!ticket.current()) return                        // a newer request, a new context or invalidation: apply nothing
   switch (result.kind) {
-    case 'ok': this.rows = result.data.items; break
+    case 'ok': this.#rows = result.data.items; this.draw(); break
     case 'problem': /* the server answered with an error: result.problem.status, .code, .errors */ break
     case 'failed': /* 'cancelled' | 'network' | 'invalid' */ break
   }

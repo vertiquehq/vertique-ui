@@ -3,11 +3,11 @@
 // <vertique-form> edits a draft, validates it and hands back the exact value. It does not submit:
 // the application sends the value, and puts what the server says about it back on the form.
 
-import { css, html, nothing } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { defineElement, defineView } from '@vertique/ui-core'
 import type { ViewDescriptor } from '@vertique/ui-core'
 import type { FieldIssue } from '@vertique/ui-core/transport'
-import { sharedStyles, UiElement } from '@vertique/ui-components'
+import { sharedStyles, withUiContext } from '@vertique/ui-components'
 import { registerForm } from '@vertique/ui-forms'
 import type { FormElement } from '@vertique/ui-forms'
 import { SHOP } from './shop.js'
@@ -33,13 +33,14 @@ export const RETURN_HINTS = {
   '/currency': { order: 4 }
 } as const
 
-class OpenReturn extends UiElement {
-  static override styles = [sharedStyles, css`
+class OpenReturn extends withUiContext(LitElement, host => host.requestUpdate()) {
+  static override styles = [...sharedStyles(), css`
     :host { display: block; }
     .actions { margin-block-start: 1rem; }
   `]
 
   static override properties = {
+    context: { attribute: false, noAccessor: true },
     notice: { state: true },
     sending: { state: true },
     issues: { state: true }

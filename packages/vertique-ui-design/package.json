@@ -17,8 +17,7 @@
     "./theme.css": "./dist/theme.css"
   },
   "dependencies": {
-    "@vertique/ui-core": "0.1.0",
-    "lit": "3.3.3"
+    "@vertique/ui-core": "0.1.0"
   },
   "devDependencies": {
     "lucide": "1.94.0"

@@ -1,8 +1,8 @@
-import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit'
+import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { UiContext, ViewDescriptor } from '@vertique/ui-core'
-import { UiElement, icon, sharedStyles, confirmAction } from '@vertique/ui-components'
+import { withUiContext, icon, sharedStyles, confirmAction } from '@vertique/ui-components'
 import { consoleStyles } from './console-styles.js'
 import { isEditableTarget, isSearchShortcut, shortcutLabel } from './keyboard.js'
 import { MountController, type MountStatus } from './mount-controller.js'
@@ -32,10 +32,12 @@ const mark = svg`<svg class="mark" viewBox="0 0 96 126" aria-hidden="true" focus
   <polygon class="right" points="66,0 90,0 90,90 66,110.57"/>
 </svg>`
 
-export class VertiqueConsole extends UiElement {
-  static override styles = [sharedStyles, consoleStyles]
+export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
+  change ? host.requestUpdate('context', change.previous) : host.requestUpdate()) {
+  static override styles = [...sharedStyles(), consoleStyles]
 
   static override properties = {
+    context: { attribute: false, noAccessor: true },
     views: { attribute: false },
     activeView: { attribute: false },
     basePath: { attribute: false },

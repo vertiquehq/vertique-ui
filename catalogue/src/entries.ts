@@ -12,9 +12,9 @@ export interface Entry {
 export const ENTRIES: readonly Entry[] = [
   { specifier: '@vertique/ui-core', summary: 'Context, capabilities, locale, view and element definition' },
   { specifier: '@vertique/ui-core/transport', summary: 'DOM-free typed requests, problems, exact decimals and safe paths' },
-  { specifier: '@vertique/ui-design', summary: 'Design tokens, icons and the optional host stylesheet' },
+  { specifier: '@vertique/ui-design', summary: 'Design tokens, native SVG icons and the optional host stylesheet' },
   { specifier: '@vertique/ui-design/theme.css', summary: 'Resolved tokens for host content inside a vq-design container' },
-  { specifier: '@vertique/ui-components', summary: 'UiElement base class, shared styles and confirmAction' },
+  { specifier: '@vertique/ui-components', summary: 'withUiContext mixin, shared CSS, icon and confirmAction' },
   { specifier: '@vertique/ui-forms', register: 'registerForm', element: 'vertique-form', summary: 'Schema-driven, validated forms' },
   { specifier: '@vertique/ui-table', register: 'registerTable', element: 'vertique-table', summary: 'Accessible table for host-supplied rows' },
   { specifier: '@vertique/ui-console', register: 'registerConsole', element: 'vertique-console', summary: 'Navigation shell for permitted views' }

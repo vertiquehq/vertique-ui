@@ -1,13 +1,12 @@
 # vertique-ui
 
-Composable web components, design tokens and an application shell. Plain custom elements built on Lit, themed with CSS custom
-properties, served from npm or from a Java classpath. No framework required.
+Composable web components, design tokens and an application shell. Design and component helpers use native DOM APIs. The packaged views use Lit internally. Serve them from npm or a Java classpath.
 
 | Package | Gives you |
 | --- | --- |
 | `@vertique/ui-core` (+ `/transport`) | The context a host hands to elements, locale, views, the HTTP transport, and the Java `UiAssets` loader |
 | `@vertique/ui-design` | Tokens, `theme.css` (light, dark, brandable) and icons |
-| `@vertique/ui-components` | `UiElement`, shared styles, `confirmAction`: the base for your own elements |
+| `@vertique/ui-components` | `withUiContext`, native `sharedStyles()`, icons and `confirmAction` |
 | `@vertique/ui-forms` | `registerForm()` → `<vertique-form>`, a validated form from a JSON Schema |
 | `@vertique/ui-table` | `registerTable()` → `<vertique-table>`, a table whose order and paging the server owns |
 | `@vertique/ui-console` | `registerConsole()` → `<vertique-console>`, the application shell |
@@ -58,9 +57,11 @@ Needs Node 24.15 or later and pnpm 10.34.10. The Java modules build with `./mvnw
 
 ## Public types
 
+The [native inventory example](tests/consumer/native/main.ts) compiles and bundles from the tarballs before the test installs Lit. To migrate an earlier preview, replace `extends UiElement` with `extends withUiContext(HTMLElement)`, adopt the sheets returned by `sharedStyles()` and append the SVG returned by `icon(name)`. The [authoring guide](docs/build/1-first-view.md) also covers existing Lit elements.
+
 `pnpm test:consumer` checks all typed exports and compiles a [native field widget](tests/consumer/field-extension.ts) against the tarballs. It also adds a Lit type to a temporary copy of a table column and requires the check to catch it.
 
-Run `pnpm test:portability` for the stricter publication check. Four entries still depend on Lit types, including the palette test helper. The [migration baseline](tests/portability-baseline.json) lets CI recognize only the reviewed declarations. Remove entries as their dependencies disappear. See the [checker guide](packages/vertique-ui-build/README.md#check-packed-declarations).
+Run `pnpm test:portability` for the stricter publication check. Only the forms entry still depends on Lit types. The [migration baseline](tests/portability-baseline.json) lets CI recognize only the reviewed declarations. Remove entries as their dependencies disappear. See the [checker guide](packages/vertique-ui-build/README.md#check-packed-declarations).
 
 ## Status
 

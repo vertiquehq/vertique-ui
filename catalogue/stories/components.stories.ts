@@ -10,7 +10,7 @@ const meta = {
   parameters: {
     docs: {
       description: {
-        component: 'The `<shop-returns>` element from the example application: a view written only against public exports. It extends `UiElement`, reads through `context.transport`, shows a `<vertique-table>` and asks for confirmation with `confirmAction`. The panel records what it asked the shop and which events it raised.'
+        component: 'The `<shop-returns>` element from the example application: a view written only against public exports. It extends `withUiContext(LitElement, …)`, reads through `context.transport`, shows a `<vertique-table>` and asks for confirmation with `confirmAction`. The panel records what it asked the shop and which events it raised.'
       }
     }
   }

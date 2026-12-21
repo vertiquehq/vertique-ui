@@ -3,8 +3,7 @@ import { expect } from 'storybook/test'
 import { registerConsole } from '@vertique/ui-console'
 import { defineElement, defineView } from '@vertique/ui-core'
 import type { UiContext, ViewDescriptor } from '@vertique/ui-core'
-import { UiElement, sharedStyles } from '@vertique/ui-components'
-import { html } from 'lit'
+import { sharedStyles, withUiContext } from '@vertique/ui-components'
 import { returnsView } from '../../examples/standalone/src/returns.js'
 import { staged } from '../src/stage.js'
 import { mount, settle, deepAll } from '../src/mount.js'
@@ -14,7 +13,7 @@ const meta = {
   parameters: {
     docs: {
       description: {
-        component: 'What an outside team needs: `@vertique/ui-core` for `defineView`, `@vertique/ui-components` for `UiElement`, and its own data client. The two stories show the smallest view, then the Returns view from the example application (a table, a confirmation and a permission-aware action) mounted beside it. Neither imports an internal module, and the console changes for neither.'
+        component: 'What an outside team needs: `@vertique/ui-core` for `defineView`, `@vertique/ui-components` for `withUiContext`, and its own data client. The two stories show the smallest view, written in plain DOM, then the Returns view from the example application (a table, a confirmation and a permission-aware action) mounted beside it. Neither imports an internal module, and the console changes for neither.'
       }
     }
   }
@@ -22,16 +21,44 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** The smallest useful element: it extends UiElement, so the context lifecycle is not its problem. */
-class HelloShop extends UiElement {
-  static override styles = [sharedStyles]
-  protected override render(): unknown {
-    return html`
-      <section class="view">
-        <header class="view-head"><div><h2>${this.t('hello.title', 'Hello, shop')}</h2></div></header>
-        <p>${this.t('hello.body', 'This view needs no action. It was registered beside the others.')}</p>
-        <p class="muted">${this.t('hello.can', 'Can approve returns: {answer}', { answer: this.can('shop.returns.approve') ? 'yes' : 'no' })}</p>
-      </section>`
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag)
+  if (className !== undefined) element.className = className
+  if (text !== undefined) element.textContent = text
+  return element
+}
+
+/**
+ * The smallest useful element, in plain DOM. `withUiContext` owns the context lifecycle, so the view does not: it
+ * subscribes on connect, releases on removal or replacement, and calls the redraw below when the context or the language changes.
+ */
+class HelloShop extends withUiContext(HTMLElement) {
+  readonly #shadow = this.attachShadow({ mode: 'open' })
+
+  constructor() {
+    super()
+    this.#shadow.adoptedStyleSheets = sharedStyles()
+  }
+
+  /** Runs when the element connects, even before a context arrives, so the first drawing never waits for one. */
+  protected override onContextChanged(): void {
+    this.draw()
+  }
+
+  protected override onLocaleChanged(): void { this.draw() }
+
+  draw(): void {
+    const view = node('section', 'view')
+    const head = node('header', 'view-head')
+    const title = node('div')
+    title.append(node('h2', undefined, this.t('hello.title', 'Hello, shop')))
+    head.append(title)
+    view.append(
+      head,
+      node('p', undefined, this.t('hello.body', 'This view needs no action. It was registered beside the others.')),
+      node('p', 'muted', this.t('hello.can', 'Can approve returns: {answer}', { answer: this.can('shop.returns.approve') ? 'yes' : 'no' }))
+    )
+    this.#shadow.replaceChildren(view)
   }
 }
 
@@ -63,6 +90,8 @@ export const TwoViewsInOneConsole: Story = {
   }),
   play: async ({ canvasElement }) => {
     await settle(canvasElement, 400)
-    await expect(deepAll(canvasElement, 'shop-hello').length).toBe(1)
+    const hello = deepAll(canvasElement, 'shop-hello')
+    await expect(hello.length).toBe(1)
+    await expect(hello[0]?.shadowRoot?.querySelector('h2')?.textContent).toBe('Hello, shop')
   }
 }

@@ -134,10 +134,11 @@ export async function serve(options: { files: (relative: string) => string | und
 }
 
 /** The built npm-style consumer. Fails clearly when it has not been built. */
-export async function builtConsumerHost(): Promise<Host> {
-  const page = join(builtHost, 'index.html')
+export async function builtConsumerHost(kind: 'console' | 'native' = 'console'): Promise<Host> {
+  const directory = kind === 'native' ? join(here, 'target/native') : builtHost
+  const page = join(directory, 'index.html')
   if (!existsSync(page)) throw new Error('Run `node tests/consumer.mjs` first: ' + page + ' is missing')
-  return serve({ files: relative => join(builtHost, relative), page, withApi: true })
+  return serve({ files: relative => join(directory, relative), page, withApi: true })
 }
 
 /**

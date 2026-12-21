@@ -1,7 +1,7 @@
 // Context session shared by every element: subscriptions, disposal and request tickets.
 //
 // This file has no DOM and no Lit dependency, so its lifecycle rules are covered by plain unit
-// tests. UiElement is a thin shell over it.
+// tests. The context mixin is a thin shell over it.
 
 import type { UiContext } from '@vertique/ui-core';
 

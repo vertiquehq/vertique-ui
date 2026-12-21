@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dialogStyles, sharedStyles } from '../../main/ts/visual-styles.js';
+import { dialogCss, sharedCss as css } from '../../main/ts/visual-styles.js';
 import { tokenDeclarations } from '@vertique/ui-design';
 
-const css = sharedStyles.cssText;
-const dialogCss = dialogStyles.cssText;
 const tokens = tokenDeclarations();
 
 describe('shared stylesheet', () => {

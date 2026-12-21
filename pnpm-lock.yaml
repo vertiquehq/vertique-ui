@@ -132,9 +132,6 @@ importers:
       '@vertique/ui-design':
         specifier: 0.1.0
         version: link:../vertique-ui-design
-      lit:
-        specifier: 3.3.3
-        version: 3.3.3
 
   packages/vertique-ui-console:
     dependencies:
@@ -155,9 +152,6 @@ importers:
       '@vertique/ui-core':
         specifier: 0.1.0
         version: link:../vertique-ui-core
-      lit:
-        specifier: 3.3.3
-        version: 3.3.3
     devDependencies:
       lucide:
         specifier: 1.94.0

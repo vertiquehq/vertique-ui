@@ -21,7 +21,7 @@ the packages by their public names, exactly as your application does.
 
 ## Build your own
 
-1. [Your first view](build/1-first-view.md): `defineView`, `UiElement`, registration and cleanup.
+1. [Your first view](build/1-first-view.md): `defineView`, `withUiContext` in plain DOM or Lit, registration and cleanup.
 2. [A component module](build/2-component-module.md): package layout, a register function, exports, a classpath pack.
 3. [Test, document and ship](build/3-test-document-ship.md): tests that need no browser, stories, accessibility, packing.
 

@@ -3,8 +3,8 @@
 
 import { defineElement, type UiContext } from '@vertique/ui-core'
 import type { FieldIssue } from '@vertique/ui-core/transport'
-import { UiElement, confirmAction, icon, sharedStyles } from '@vertique/ui-components'
-import { html, nothing, type PropertyDeclarations, type TemplateResult } from 'lit'
+import { withUiContext, confirmAction, icon, sharedStyles } from '@vertique/ui-components'
+import { LitElement, html, nothing, type PropertyDeclarations, type TemplateResult } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
 import {
@@ -115,9 +115,10 @@ function rowControl(rowId: number): string {
   return `[data-row="${rowId}"] :is(input,select,textarea)`
 }
 
-export class FormView extends UiElement {
-  static override styles = [sharedStyles, formStyles]
+export class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
+  static override styles = [...sharedStyles(), formStyles]
   static override properties: PropertyDeclarations = {
+    context: { attribute: false, noAccessor: true },
     schema: { attribute: false },
     values: { attribute: false },
     hints: { attribute: false },

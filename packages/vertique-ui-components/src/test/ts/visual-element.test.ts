@@ -4,11 +4,11 @@ import { fillArguments } from '../../main/ts/visual-element.js';
 
 describe('components entry', () => {
   it('exports the foundation names and nothing else at runtime', () => {
-    expect(Object.keys(components).sort()).toEqual(['UiElement', 'confirmAction', 'icon', 'sharedStyles']);
+    expect(Object.keys(components).sort()).toEqual(['confirmAction', 'icon', 'sharedStyles', 'withUiContext']);
   });
 
   it('loads without a DOM and registers no element', () => {
-    expect(typeof components.UiElement).toBe('function');
+    expect(typeof components.withUiContext).toBe('function');
     expect(typeof components.confirmAction).toBe('function');
   });
 });

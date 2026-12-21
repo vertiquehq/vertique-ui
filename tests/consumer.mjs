@@ -89,6 +89,10 @@ try {
     check(!JSON.stringify(manifest).includes('workspace:'), label + ': unresolved workspace token')
     const runtime = { ...manifest.dependencies, ...manifest.peerDependencies, ...manifest.optionalDependencies }
     check(!('@vertique/ui-build' in runtime), label + ': ui-build must be a development dependency only')
+    if (slug === 'design' || slug === 'components') {
+      const expected = slug === 'design' ? ['@vertique/ui-core'] : ['@vertique/ui-core', '@vertique/ui-design']
+      assert.deepEqual(Object.keys(runtime).sort(), expected, label + ': unexpected native runtime dependency')
+    }
     if (slug === 'testing') {
       check(Object.keys(runtime).length === 1 && manifest.dependencies?.['@vertique/ui-design'] === VERSION,
         label + ': expected only the pinned ui-design dependency')
@@ -154,6 +158,19 @@ try {
   await writeFile(join(fixture, 'headless-out/package.json'), '{"type":"module"}')
   run(process.execPath, ['headless-out/headless.js'], fixture)
   check(!existsSync(join(modules, 'lit')), 'The headless step must run without lit installed')
+
+  // The host chooses native DOM. Neither types nor runtime may rely on a rendering library.
+  const native = join(fixture, 'native')
+  await cp(join(here, 'consumer/native'), native, { recursive: true })
+  checkPortability({
+    root: fixture, strict: true,
+    packages: ['@vertique/ui-core', '@vertique/ui-design', '@vertique/ui-components'],
+    examples: { 'native/main.ts': ['@vertique/ui-core', '@vertique/ui-design', '@vertique/ui-components'] },
+  })
+  await build({
+    root: native, configFile: false, logLevel: 'warn', base: './', publicDir: false,
+    build: { outDir: join(target, 'native'), emptyOutDir: true, target: 'es2022' },
+  })
 
   // 4. A browser consumer: the one shared runtime, then a type check and a production build of the
   // standalone host against the packed declarations and code only.

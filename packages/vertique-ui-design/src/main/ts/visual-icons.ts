@@ -1,12 +1,11 @@
 // Icons: a closed set of cherry-picked Lucide icons, drawn as inline SVG.
 //
 // Only the names in the table below resolve; an unknown name draws a plain circle so layout never
-// shifts. Elements are built per tag from icon data and never from markup strings, and the result
-// carries presentation attributes only, so no inline style reaches the page. Directional icons
-// carry data-flip and mirror in right-to-left.
+// shifts. Elements are created with createElementNS from icon data, never from markup strings, and
+// only allowlisted presentation attributes are set, so no inline style, script or link reaches the
+// page. Directional icons carry data-flip and mirror in right-to-left. Nothing touches the DOM at
+// import time.
 
-import { svg, type SVGTemplateResult, type TemplateResult } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import {
   Activity,
   Archive,
@@ -173,39 +172,66 @@ const directional: ReadonlySet<string> = new Set([
 export const iconNames: readonly string[] = Object.keys(registry);
 
 const FALLBACK = 'circle';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function fill(value: string | number | undefined): string | undefined {
-  return value === 'currentColor' || value === 'none' ? value : undefined;
-}
+/** The shapes an icon may draw, each with the attributes copied from icon data. */
+const shapeAttributes: Readonly<Record<string, readonly string[]>> = {
+  path: ['d'],
+  circle: ['cx', 'cy', 'r', 'fill'],
+  ellipse: ['cx', 'cy', 'rx', 'ry'],
+  line: ['x1', 'y1', 'x2', 'y2'],
+  polyline: ['points'],
+  rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
+};
 
-function shape([tag, a]: IconNode[number]): SVGTemplateResult | undefined {
-  const n = (value: string | number | undefined): string | undefined =>
-    value === undefined ? undefined : String(value);
-  switch (tag) {
-    case 'path':
-      return svg`<path d=${ifDefined(n(a['d']))}></path>`;
-    case 'circle':
-      return svg`<circle cx=${ifDefined(n(a['cx']))} cy=${ifDefined(n(a['cy']))} r=${ifDefined(n(a['r']))} fill=${ifDefined(fill(a['fill']))}></circle>`;
-    case 'ellipse':
-      return svg`<ellipse cx=${ifDefined(n(a['cx']))} cy=${ifDefined(n(a['cy']))} rx=${ifDefined(n(a['rx']))} ry=${ifDefined(n(a['ry']))}></ellipse>`;
-    case 'line':
-      return svg`<line x1=${ifDefined(n(a['x1']))} y1=${ifDefined(n(a['y1']))} x2=${ifDefined(n(a['x2']))} y2=${ifDefined(n(a['y2']))}></line>`;
-    case 'polyline':
-      return svg`<polyline points=${ifDefined(n(a['points']))}></polyline>`;
-    case 'rect':
-      return svg`<rect x=${ifDefined(n(a['x']))} y=${ifDefined(n(a['y']))} width=${ifDefined(n(a['width']))} height=${ifDefined(n(a['height']))} rx=${ifDefined(n(a['rx']))} ry=${ifDefined(n(a['ry']))}></rect>`;
-    default:
-      return undefined;
+type Shape = ReadonlyArray<readonly [name: string, value: string]>;
+
+/** Validated shapes per icon name, computed on first use and shared as plain data (never as nodes). */
+const shapeCache = new Map<string, ReadonlyArray<readonly [tag: string, attributes: Shape]>>();
+
+function shapesOf(key: string): ReadonlyArray<readonly [string, Shape]> {
+  const cached = shapeCache.get(key);
+  if (cached) return cached;
+  const shapes: Array<readonly [string, Shape]> = [];
+  for (const [tag, attrs] of registry[key] ?? []) {
+    if (!Object.hasOwn(shapeAttributes, tag)) continue;
+    const attributes: Array<readonly [string, string]> = [];
+    for (const name of shapeAttributes[tag] ?? []) {
+      const value = attrs[name];
+      if (value === undefined) continue;
+      // A fill is only ever the inherited colour or none; any other paint is dropped.
+      if (name === 'fill' && value !== 'currentColor' && value !== 'none') continue;
+      attributes.push([name, String(value)]);
+    }
+    shapes.push([tag, attributes]);
   }
+  shapeCache.set(key, shapes);
+  return shapes;
 }
 
 /**
- * A decorative icon by Lucide name (`arrow-left`, `refresh-cw`, ...). It is hidden from assistive
- * technology: pair it with visible text or give the control an accessible name.
+ * A decorative icon by Lucide name (`arrow-left`, `refresh-cw`, ...), as a new `<svg>` element on
+ * every call. It is hidden from assistive technology: pair it with visible text or give the control
+ * an accessible name. Returns `null` when there is no document to build in (server-side rendering);
+ * pass `doc` to build in another document.
  */
-export function icon(name: string): TemplateResult | SVGTemplateResult {
-  const known = Object.hasOwn(registry, name);
-  const key = known ? name : FALLBACK;
-  const node = registry[key] ?? [];
-  return svg`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-flip=${ifDefined(directional.has(key) ? '' : undefined)}>${node.map(shape)}</svg>`;
+export function icon(name: string, doc: Document | undefined = globalThis.document): SVGSVGElement | null {
+  if (!doc) return null;
+  const key = Object.hasOwn(registry, name) ? name : FALLBACK;
+  const root = doc.createElementNS(SVG_NS, 'svg');
+  root.setAttribute('class', 'icon');
+  root.setAttribute('viewBox', '0 0 24 24');
+  root.setAttribute('fill', 'none');
+  root.setAttribute('stroke', 'currentColor');
+  root.setAttribute('stroke-linecap', 'round');
+  root.setAttribute('stroke-linejoin', 'round');
+  root.setAttribute('aria-hidden', 'true');
+  root.setAttribute('focusable', 'false');
+  if (directional.has(key)) root.setAttribute('data-flip', '');
+  for (const [tag, attributes] of shapesOf(key)) {
+    const shape = doc.createElementNS(SVG_NS, tag);
+    for (const [attribute, value] of attributes) shape.setAttribute(attribute, value);
+    root.append(shape);
+  }
+  return root;
 }
