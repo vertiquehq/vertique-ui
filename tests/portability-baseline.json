@@ -1,0 +1,14 @@
+{
+  "@vertique/ui-components": [
+    "lit 6f27ebbb42e5147e46b9c3d2ebefa8e15a68f97ce7a5d10d7b4db03ea650fc1c"
+  ],
+  "@vertique/ui-design": [
+    "lit 5d2936b5a8708eea5eb340fb4a21bdc8f751f0eb804e831a28c10a51855cf1a5"
+  ],
+  "@vertique/ui-forms": [
+    "lit b9c3e02dc23ff5b9efa03f67e2d679fa44e79cdfa990f7d7cbb993b5c4d460d3"
+  ],
+  "@vertique/ui-testing/palette": [
+    "lit 2fe2c5d8f2bd895baefb6a70801d503e7f877e9c2c3a8fe567be0ed04f9a36e9"
+  ]
+}

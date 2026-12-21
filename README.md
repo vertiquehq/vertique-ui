@@ -56,6 +56,12 @@ pnpm test:browser       # browser specifications
 
 Needs Node 24.15 or later and pnpm 10.34.10. The Java modules build with `./mvnw`; they serve the packs the frontend build produced.
 
+## Public types
+
+`pnpm test:consumer` checks all typed exports and compiles a [native field widget](tests/consumer/field-extension.ts) against the tarballs. It also adds a Lit type to a temporary copy of a table column and requires the check to catch it.
+
+Run `pnpm test:portability` for the stricter publication check. Four entries still depend on Lit types, including the palette test helper. The [migration baseline](tests/portability-baseline.json) lets CI recognize only the reviewed declarations. Remove entries as their dependencies disappear. See the [checker guide](packages/vertique-ui-build/README.md#check-packed-declarations).
+
 ## Status
 
 Alpha, version `0.1.0`. The packages are not yet published; build them from this repository.

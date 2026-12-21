@@ -29,7 +29,7 @@ async function installBuilder(root) {
 
   // Resolve the public entry from the isolated project, outside the workspace.
   const entry = join(root, 'build.mjs')
-  await writeFile(entry, "export { readPackages, buildPackages } from '@vertique/ui-build'")
+  await writeFile(entry, "export { readPackages, buildPackages } from '@vertique/ui-build'\nexport { checkPortability } from '@vertique/ui-build/portability'")
   return import(pathToFileURL(entry))
 }
 

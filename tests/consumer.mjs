@@ -9,6 +9,7 @@
 // Output: tests/target/tarballs (the packs) and tests/target/consumer (the built host the browser
 // specifications load).
 
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -16,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { checkPortability } from '@vertique/ui-build/portability'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
@@ -157,6 +159,7 @@ try {
   // standalone host against the packed declarations and code only.
   await symlink(join(root, 'node_modules/lit'), join(modules, 'lit'), 'dir')
   await cp(join(here, 'consumer/app'), join(fixture, 'app'), { recursive: true })
+  await cp(join(here, 'consumer/field-extension.ts'), join(fixture, 'app/field-extension.ts'))
   await writeFile(join(fixture, 'app/tsconfig.json'), JSON.stringify({
     compilerOptions: {
       strict: true, lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler',
@@ -226,6 +229,28 @@ try {
   run(process.execPath, [tsc, '-p', '.'], testing)
   run(process.execPath, ['testing.js'], testing)
   if (failures.length) throw new Error('Consumer build failed:\n - ' + failures.join('\n - '))
+  // Combine the declarations only after the standalone application and helper installs have passed.
+  await cp(manifests.get('testing').folder, join(modules, '@vertique/ui-testing'), { recursive: true })
+  const audit = {
+    root: fixture,
+    packages: Array.from(manifests.values(), ({ manifest }) => manifest.name),
+    examples: { 'app/field-extension.ts': ['@vertique/ui-forms'] },
+    baseline: await json(join(here, 'portability-baseline.json')),
+    strict: process.argv.includes('--strict-portability'),
+  }
+  checkPortability(audit)
+
+  // This type is valid with the installed runtime. Only a public dependency check should reject it.
+  const columns = join(modules, '@vertique/ui-table/dist/table-state.d.ts')
+  const clean = await readFile(columns, 'utf8')
+  const seeded = clean.replace('export interface TableColumn {', '$&\n    readonly vendorColumn?: import("lit").TemplateResult;')
+  assert.notEqual(seeded, clean, 'The column mutation must reach the packed interface')
+  try {
+    await writeFile(columns, seeded)
+    assert.throws(() => checkPortability(audit), /@vertique\/ui-table -> lit /)
+  } finally {
+    await writeFile(columns, clean)
+  }
   console.log('Verified', SLUGS.length, 'packs; built', built.length, 'host files in', output)
 } finally {
   await rm(scratch, { recursive: true, force: true })

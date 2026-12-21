@@ -43,3 +43,22 @@ await buildPackages({
 - **Optional inputs** include `npmOnly` in `readPackages` for packages that need no classpath assets and `themeCss` in `buildPackages` for the foundation design stylesheet. See the [foundation build](../../tooling/build.mjs).
 
 Run `pnpm test:consumer` in the foundation repository to exercise the [packed builder in a standalone project](../../tests/build.test.mjs).
+
+## Check packed declarations
+
+Extract the packages under a temporary project's `node_modules` by package name, with dependencies available and no workspace aliases. Pass all typed packages to the checker. A JavaScript-only build tool is outside this check.
+
+```js
+import { checkPortability } from '@vertique/ui-build/portability'
+
+checkPortability({
+  root: process.cwd(),
+  packages: ['@shop/ui-returns'],
+  examples: { 'screen.ts': ['@shop/ui-returns/client'] },
+  strict: true,
+})
+```
+
+The checker compiles every typed export and optional example under strict NodeNext rules. Each example lists the only imports it may use. A peer requirement, missing declaration or reachable third-party type fails the check. A dependency used only by the runtime implementation is fine.
+
+During migration, omit `strict` and supply a reviewed `baseline` mapping entry names to arrays of dependency names and fingerprints. Each fingerprint covers the paths and comment-free declarations leading to the dependency. A changed file on that path requires review even if the vendor import stayed the same. Compare the packed declarations before accepting any change. Remove obsolete entries. Strict mode accepts no exceptions.
