@@ -51,6 +51,7 @@ pnpm test:examples      # catalogue and example type checks and tests
 pnpm pack:foundation    # one tarball per package
 pnpm test:consumer      # install the tarballs into an empty project and build it
 pnpm test:browser       # browser specifications
+pnpm test:browser frameworks.spec.ts  # only the five standalone form and table hosts
 ```
 
 Needs Node 24.15 or later and pnpm 10.34.10. The Java modules build with `./mvnw`; they serve the packs the frontend build produced.

@@ -6,8 +6,8 @@
 // The consumer has no path aliases, no workspace links and no copy of the sources. The only
 // dependency it is given is the shared `lit` runtime. Everything else a package needs must be inside
 // its tarball, so a missing file, a mismatched pack or an unbundled library fails the build.
-// Output: tests/target/tarballs (the packs) and tests/target/consumer (the built host the browser
-// specifications load).
+// Finally, the standalone hosts receive their own framework dependencies with the console removed.
+// Outputs live in tests/target, including tarballs, consumer, native and frameworks.
 
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { buildFrameworks } from './frameworks/build.mjs'
 import { checkPortability } from '@vertique/ui-build/portability'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -267,6 +268,9 @@ try {
   } finally {
     await writeFile(columns, clean)
   }
+  // A standalone example cannot accidentally depend on the shell, even through a type import.
+  await rm(manifests.get('console').folder, { recursive: true })
+  await buildFrameworks(fixture, join(target, 'frameworks'))
   console.log('Verified', SLUGS.length, 'packs; built', built.length, 'host files in', output)
 } finally {
   await rm(scratch, { recursive: true, force: true })

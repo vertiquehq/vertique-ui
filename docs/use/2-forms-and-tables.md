@@ -9,6 +9,24 @@ The code below is [`open-return.ts`](../../examples/standalone/src/open-return.t
 [`returns-element.ts`](../../examples/standalone/src/returns-element.ts). The catalogue shows
 [every state of the form](../../catalogue/stories/forms.stories.ts) and [of the table](../../catalogue/stories/table.stories.ts).
 
+## Embed both elements in an existing application
+
+The [shared example data](../../tests/frameworks/src/data.ts) registers both elements before the host renders.
+The host supplies objects as properties and listens for `vertique-table-row-selected`. It sets `selectedId` and
+the editor's `values` from the chosen row. The editor reports changes through `vertique-form-dirty`.
+Call `validate()` on the element to read the draft. In a real editor, call `confirmDiscard()` before
+replacing a dirty draft and keep the current selection if the user declines.
+
+| Standalone host | How the example binds the elements |
+| --- | --- |
+| [Plain HTML and TypeScript](../../tests/frameworks/src/plain.ts) | Assign properties on the element and listen with `addEventListener`. |
+| [React 19](../../tests/frameworks/src/react.tsx) | Declare the two JSX tags, pass object props and use a ref for validation. |
+| [Vue 3](../../tests/frameworks/src/Editor.vue) | Mark the tags as custom elements in the [build](../../tests/frameworks/build.mjs) and use `.prop` bindings. |
+| [Angular](../../tests/frameworks/src/angular.ts) | Enable `CUSTOM_ELEMENTS_SCHEMA`, bind properties and events in the template and read the element through `viewChild`. |
+| [Svelte 5](../../tests/frameworks/src/Editor.svelte) | Pass properties directly and use `bind:this` for validation. |
+
+The [shared browser tests](../../tests/frameworks.spec.ts) run these five examples against packaged files with the console removed.
+
 ## The form: `<vertique-form>`
 
 ```ts

@@ -133,9 +133,13 @@ export async function serve(options: { files: (relative: string) => string | und
   return { url: origin + prefix, origin, log, close: () => { server.close(); server.closeAllConnections() } }
 }
 
+export const frameworks = ['plain', 'react', 'vue', 'angular', 'svelte'] as const
+
 /** The built npm-style consumer. Fails clearly when it has not been built. */
-export async function builtConsumerHost(kind: 'console' | 'native' = 'console'): Promise<Host> {
-  const directory = kind === 'native' ? join(here, 'target/native') : builtHost
+export async function builtConsumerHost(kind: 'console' | 'native' | typeof frameworks[number] = 'console'): Promise<Host> {
+  const directory = kind === 'console' ? builtHost
+    : kind === 'native' ? join(here, 'target/native')
+    : join(here, 'target/frameworks', kind)
   const page = join(directory, 'index.html')
   if (!existsSync(page)) throw new Error('Run `node tests/consumer.mjs` first: ' + page + ' is missing')
   return serve({ files: relative => join(directory, relative), page, withApi: true })
