@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["Editor.vue", "Negative.vue", "data.ts", "vue.ts"],
+  "vueCompilerOptions": { "strictTemplates": true, "dataAttributes": ["data-*"] }
+}

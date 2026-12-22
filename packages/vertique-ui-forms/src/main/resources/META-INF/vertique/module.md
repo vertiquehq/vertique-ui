@@ -45,9 +45,11 @@ import type {} from '@vertique/ui-forms/svelte'  // Svelte 5: the tag's attribut
 
 Each entry declares the tag for its framework. React types the JSX tag with the writable properties above and an `onvertique-form-dirty` handler prop. Vue registers the tag in `GlobalComponents` with its props and `$emit` events, for Vue's template type checking. Svelte adds the tag's attributes and `on<event>` handlers, such as `onvertique-form-dirty`, to `svelte/elements`. Each handler receives the typed event. Only the writable properties are accepted; `dirty` is read-only, so binding it is a compile error. A misspelled property or a wrong detail field fails to compile in React and in plain TypeScript.
 
+Templates are type-checked in the build of this repository: React with `tsc`, Vue with `vue-tsc` and Svelte with `svelte-check`. The checks reject a misspelled property, a wrong value type, a read-only property and a wrong event detail field. For Vue, set `vueCompilerOptions.strictTemplates`; without it `vue-tsc` accepts unknown property names.
+
 Plain pages get the same typing from the event map: `document.createElement('vertique-form').addEventListener('vertique-form-dirty', event => event.detail.dirty)`. `FormElementEventMap` names every event and its detail type.
 
-Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. For typed access, read the element through `viewChild.required<ElementRef<FormElement>>('ref')` (or `@ViewChild`), and type a handler's `$event` with `FormElementEventMap['vertique-form-dirty']` or listen with `addEventListener` on the element.
+Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. With `strictTemplates`, `$event` in `(vertique-form-dirty)="..."` is typed from the event map, so `$event.detail` has the declared fields and a wrong field fails `ngc`. Read the element through `viewChild.required<ElementRef<FormElement>>('ref')` (or `@ViewChild`) for a typed element reference. Property bindings such as `[schema]="..."` are not checked under `CUSTOM_ELEMENTS_SCHEMA`: a misspelled or mistyped one compiles.
 
 ### Exact values
 

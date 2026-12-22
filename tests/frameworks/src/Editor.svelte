@@ -1,7 +1,10 @@
-<script>
+<script lang="ts">
+  import type { FormElement } from '@vertique/ui-forms'
+  import type {} from '@vertique/ui-forms/svelte'
+  import type {} from '@vertique/ui-table/svelte'
   import { columns, context, indexOfRow, rows, schema, validate, values } from './data.js'
 
-  let editor = $state()
+  let editor = $state<FormElement>()
   let mounted = $state(true)
   let index = $state(0)
   let events = $state(0)
@@ -14,7 +17,7 @@
     mounted = !mounted
   }
 
-  function select(event) {
+  function select(event: Event) {
     const next = indexOfRow(event)
     if (next !== index) result = ''
     index = next
@@ -31,6 +34,6 @@
       selectedId={rows[index].id} onvertique-table-row-selected={select}></vertique-table>
     <vertique-form bind:this={editor} {context} {schema} values={values[index]}
       onvertique-form-dirty={event => dirty = event.detail.dirty}></vertique-form>
-    <button onclick={async () => result = await validate(editor)}>Validate</button>
+    <button onclick={async () => result = await validate(editor!)}>Validate</button>
   </section>
 {/if}

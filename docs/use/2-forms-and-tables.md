@@ -37,12 +37,12 @@ import type {} from '@vertique/ui-table/react'
 ```
 
 - **React 19** types the JSX tags. `onvertique-form-dirty={event => event.detail.dirty}` gets a `boolean`; `dirty={true}` and a misspelled property fail to compile.
-- **Vue 3.5** registers each tag in `GlobalComponents` with its props and `$emit` events, for Vue's template type checking. Listen with `@vertique-form-dirty`.
-- **Svelte 5** adds each tag's attributes and `on<event>` handlers, such as `onvertique-form-dirty`, to `svelte/elements`.
+- **Vue 3.5** registers each tag in `GlobalComponents` with its props and `$emit` events, for Vue's template type checking. Listen with `@vertique-form-dirty`. Set `vueCompilerOptions.strictTemplates` so `vue-tsc` rejects unknown property names.
+- **Svelte 5** adds each tag's attributes and `on<event>` handlers, such as `onvertique-form-dirty`, to `svelte/elements`. `svelte-check` rejects a misspelled property, a wrong value type, `dirty` and a wrong detail field.
 - **Plain TypeScript** needs no extra import: `addEventListener('vertique-form-dirty', event => event.detail.dirty)` is typed through the global event map, and `validate()` returns `Promise<FormValidation>`.
-- **Angular** binds with `CUSTOM_ELEMENTS_SCHEMA`. Read the element through `viewChild.required<ElementRef<FormElement>>('editor')` and type a handler's `$event` as `FormElementEventMap['vertique-form-dirty']`.
+- **Angular** binds with `CUSTOM_ELEMENTS_SCHEMA`. With `strictTemplates`, `$event` in `(vertique-form-dirty)="..."` is typed from the event map, and `viewChild.required<ElementRef<FormElement>>('editor')` gives a typed element. Property bindings such as `[schema]="..."` are not checked under `CUSTOM_ELEMENTS_SCHEMA`.
 
-The [typed assertions](../../tests/frameworks/src/typed-bindings.ts) check the React, plain TypeScript, Vue props and `$emit`, and Svelte attribute types. They do not run a template checker.
+The [typed assertions](../../tests/frameworks/src/typed-bindings.ts) check the React, plain TypeScript, Vue props and `$emit`, and Svelte attribute types. The build also type-checks the example templates: React with `tsc`, [Vue](../../tests/frameworks/src/Editor.vue) with `vue-tsc`, [Svelte](../../tests/frameworks/src/Editor.svelte) with `svelte-check` and Angular with `ngc`. Negative fixtures must fail on a misspelled property, a wrong value type, a read-only property and a wrong event detail field.
 
 ## The form: `<vertique-form>`
 

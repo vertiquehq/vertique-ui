@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { FormElement } from '@vertique/ui-forms'
+import type {} from '@vertique/ui-forms/vue'
+import type {} from '@vertique/ui-table/vue'
 import { columns, context, indexOfRow, rows, schema, validate, values } from './data.js'
 
 const editor = ref<FormElement>()

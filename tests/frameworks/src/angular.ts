@@ -16,7 +16,7 @@ import * as data from './data.js'
           [selectable]="true" [selectedId]="data.rows[index()].id"
           (vertique-table-row-selected)="select($event)" />
         <vertique-form #editor [context]="data.context" [schema]="data.schema" [values]="data.values[index()]"
-          (vertique-form-dirty)="changed($event)" />
+          (vertique-form-dirty)="dirty.set($event.detail.dirty)" />
         <button (click)="validate()">Validate</button>
       </section>
     }`,
@@ -41,10 +41,6 @@ class App {
     if (next !== this.index()) this.result.set('')
     this.index.set(next)
     this.events.update(n => n + 1)
-  }
-
-  changed(event: Event) {
-    this.dirty.set((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
   }
 
   async validate() {

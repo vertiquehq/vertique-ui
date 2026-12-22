@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["Bindings.vue"],
+  "vueCompilerOptions": { "strictTemplates": true }
+}

@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process'
-import { cp, mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cp, mkdir, readFile, realpath, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { transformAsync } from '@babel/core'
 import linker from '@angular/compiler-cli/linker/babel'
@@ -31,6 +31,58 @@ async function installFrameworkTypes(fixture, deps) {
   }
 }
 
+/** Run a checker that must fail. Returns its output so the caller can assert the diagnostics. */
+function runExpectingFailure(binary, args, cwd) {
+  const result = spawnSync(binary, args, { cwd, encoding: 'utf8' })
+  if (result.error) throw result.error
+  if (result.status === 0) throw Error(binary + ' passed, but the negative fixture must fail:\n' + result.stdout)
+  // Strip colour codes: the compilers decorate their output even when it is piped.
+  return (result.stdout + result.stderr).replace(/\u001b\[[0-9;]*m/g, '')
+}
+
+/** Zero-based lines that follow an `expect-error:` comment in a fixture. */
+function expectedErrorLines(source) {
+  const lines = source.split('\n')
+  return lines.flatMap((line, index) => line.startsWith('<!-- expect-error:') ? [index + 1] : [])
+}
+
+/**
+ * svelte-check cannot suppress an error from a comment in markup, so the negative fixture is checked in
+ * its own run. It must fail, on exactly the lines marked `expect-error:` and nowhere else.
+ */
+async function checkSvelteNegative(root, deps, file) {
+  const folder = join(root, 'negative')
+  const output = runExpectingFailure(join(deps, '.bin', 'svelte-check'),
+    ['--workspace', 'negative', '--tsconfig', 'tsconfig.svelte.json', '--output', 'machine-verbose'], root)
+  const reported = new Set()
+  for (const line of output.split('\n')) {
+    const match = /^\d+ (\{.*\})$/.exec(line)
+    const diagnostic = match && JSON.parse(match[1])
+    if (diagnostic?.type === 'ERROR') {
+      if (diagnostic.filename !== file) throw Error('Unexpected diagnostic in ' + diagnostic.filename + ': ' + diagnostic.message)
+      reported.add(diagnostic.start.line)
+    }
+  }
+  const expected = expectedErrorLines(await readFile(join(folder, file), 'utf8'))
+  const actual = [...reported].sort((a, b) => a - b)
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw Error('svelte-check reported errors on lines ' + actual + ' of ' + file + ', expected ' + expected + '\n' + output)
+  }
+}
+
+/** The strict-template compiler must reject the template expressions that misuse a typed event. */
+function checkAngularNegative(root, deps) {
+  const output = runExpectingFailure(join(deps, '.bin', 'ngc'), ['-p', 'negative/angular.json'], root)
+  for (const message of [
+    /angular\.ts:12:\d+ - error TS2339: Property 'nope' does not exist on type 'FormDirtyDetail'/,
+    /angular\.ts:13:\d+ - error TS2339: Property 'page' does not exist on type 'TablePageDetail'/,
+  ]) {
+    if (!message.test(output)) throw Error('ngc did not report ' + message + '\n' + output)
+  }
+  const count = (output.match(/error TS/g) ?? []).length
+  if (count !== 2) throw Error('ngc reported ' + count + ' errors, expected 2\n' + output)
+}
+
 /** Compile the console's typed entries while its pack is still installed. */
 export async function checkConsoleBindings(fixture) {
   const root = join(fixture, 'console-bindings')
@@ -38,7 +90,12 @@ export async function checkConsoleBindings(fixture) {
   const deps = join(import.meta.dirname, 'node_modules')
   await symlink(deps, join(root, 'node_modules'), 'dir')
   await installFrameworkTypes(fixture, deps)
-  execFileSync(join(deps, '.bin', 'tsc'), ['-p', 'tsconfig.json'], { cwd: root, stdio: 'inherit' })
+  for (const [command, args] of [
+    ['tsc', ['-p', 'tsconfig.json']],
+    ['vue-tsc', ['-p', 'tsconfig.vue.json']],
+    ['svelte-check', ['--workspace', '.', '--tsconfig', 'tsconfig.svelte.json', '--fail-on-warnings']],
+  ]) execFileSync(join(deps, '.bin', command), args, { cwd: root, stdio: 'inherit' })
+  await checkSvelteNegative(root, deps, 'Negative.svelte')
 }
 
 export async function buildFrameworks(fixture, target) {
@@ -50,9 +107,17 @@ export async function buildFrameworks(fixture, target) {
   await installFrameworkTypes(fixture, deps).catch(error => {
     if (error?.code !== 'EEXIST') throw error
   })
-  for (const [command, project] of [['tsc', 'tsconfig.json'], ['ngc', 'angular.json']]) {
+  for (const [command, project] of [['tsc', 'tsconfig.json'], ['ngc', 'angular.json'], ['vue-tsc', 'tsconfig.vue.json']]) {
     execFileSync(join(deps, '.bin', command), ['-p', project], { cwd: root, stdio: 'inherit' })
   }
+
+  execFileSync(join(deps, '.bin', 'svelte-check'),
+    ['--workspace', '.', '--tsconfig', 'tsconfig.svelte.json', '--fail-on-warnings', '--output', 'machine-verbose'],
+    { cwd: root, stdio: 'inherit' })
+
+  await cp(join(import.meta.dirname, 'negative'), join(root, 'negative'), { recursive: true })
+  await checkSvelteNegative(root, deps, 'Negative.svelte')
+  checkAngularNegative(root, deps)
 
   const hosts = {
     plain: 'plain.ts',
