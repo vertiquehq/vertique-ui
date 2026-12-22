@@ -42,6 +42,25 @@ await buildPackages({
 - **Lazy imports** must use literal paths. The Java build rewrites shared Lit and foundation imports to relative module URLs and rejects paths it cannot determine at build time.
 - **Optional inputs** include `npmOnly` in `readPackages` for packages that need no classpath assets and `themeCss` in `buildPackages` for the foundation design stylesheet. See the [foundation build](../../tooling/build.mjs).
 
+### Typed elements
+
+The build derives typed metadata from each element's public declarations. No opt-in is required, so existing builds keep working. Manifests now also list methods and mark read-only properties. `events` appear only for an element with an `<Interface>EventMap`, and framework entries only for a package that exports them.
+
+- **Members.** The manifest lists each property of the interface registered in `HTMLElementTagNameMap`, with `"readonly": true` for a `readonly` property, and each method with its parameters and return type. Doc comments become descriptions.
+- **Event map.** Export an interface or type alias named `<ElementInterface>EventMap` from the element's entry (a map the entry does not export fails the build), for example `ReturnsElementEventMap`. Each key is an event name and each value is `CustomEvent<Detail>`, with a doc comment per event. The manifest then lists every event with its detail type. Add `interface HTMLElementEventMap extends ReturnsElementEventMap {}` to the `declare global` block to type `addEventListener`. Without a map the manifest has no `events` key.
+- **Framework entries.** Declare a types-only subpath in the package manifest to receive a generated `dist/<framework>.d.ts` for every element the package declares:
+
+```json
+"exports": {
+  ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+  "./react": { "types": "./dist/react.d.ts" },
+  "./vue": { "types": "./dist/vue.d.ts" },
+  "./svelte": { "types": "./dist/svelte.d.ts" }
+}
+```
+
+Only `./react`, `./vue` and `./svelte` are recognised, each with exactly a `types` target. A package that does not declare one gets no file. Declaring one in a package without elements, or whose entry does not export the element interface, fails the build. The generated file is a module that imports only types from the package entry and augments its own framework (`react`, `vue` or `svelte/elements`). The main entry never imports it, and the portability check allows framework imports in these files only.
+
 Run `pnpm test:consumer` in the foundation repository to exercise the [packed builder in a standalone project](../../tests/build.test.mjs).
 
 ## Check packed declarations
@@ -59,6 +78,6 @@ checkPortability({
 })
 ```
 
-The checker compiles every typed export and optional example under strict NodeNext rules. Each example lists the only imports it may use. A peer requirement, missing declaration or reachable third-party type fails the check. A dependency used only by the runtime implementation is fine.
+The checker compiles every typed export, except the framework entries, and each optional example under strict NodeNext rules. Each example lists the only imports it may use. A peer requirement, missing declaration or reachable third-party type fails the check. A dependency used only by the runtime implementation is fine. Each framework entry is audited by its own rule: only `import type` statements, with its framework as the only external import.
 
 During migration, omit `strict` and supply a reviewed `baseline` mapping entry names to arrays of dependency names and fingerprints. Each fingerprint covers the paths and comment-free declarations leading to the dependency. A changed file on that path requires review even if the vendor import stayed the same. Compare the packed declarations before accepting any change. Remove obsolete entries. Strict mode accepts no exceptions.

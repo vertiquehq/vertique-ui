@@ -16,8 +16,17 @@ export const ENTRIES: readonly Entry[] = [
   { specifier: '@vertique/ui-design/theme.css', summary: 'Resolved tokens for host content inside a vq-design container' },
   { specifier: '@vertique/ui-components', summary: 'withUiContext mixin, shared CSS, icon and confirmAction' },
   { specifier: '@vertique/ui-forms', register: 'registerForm', element: 'vertique-form', summary: 'Schema-driven, validated forms' },
+  { specifier: '@vertique/ui-forms/react', summary: 'React JSX types for <vertique-form>, type-only' },
+  { specifier: '@vertique/ui-forms/vue', summary: 'Vue template types for <vertique-form>, type-only' },
+  { specifier: '@vertique/ui-forms/svelte', summary: 'Svelte markup types for <vertique-form>, type-only' },
   { specifier: '@vertique/ui-table', register: 'registerTable', element: 'vertique-table', summary: 'Accessible table for host-supplied rows' },
-  { specifier: '@vertique/ui-console', register: 'registerConsole', element: 'vertique-console', summary: 'Navigation shell for permitted views' }
+  { specifier: '@vertique/ui-table/react', summary: 'React JSX types for <vertique-table>, type-only' },
+  { specifier: '@vertique/ui-table/vue', summary: 'Vue template types for <vertique-table>, type-only' },
+  { specifier: '@vertique/ui-table/svelte', summary: 'Svelte markup types for <vertique-table>, type-only' },
+  { specifier: '@vertique/ui-console', register: 'registerConsole', element: 'vertique-console', summary: 'Navigation shell for permitted views' },
+  { specifier: '@vertique/ui-console/react', summary: 'React JSX types for <vertique-console>, type-only' },
+  { specifier: '@vertique/ui-console/vue', summary: 'Vue template types for <vertique-console>, type-only' },
+  { specifier: '@vertique/ui-console/svelte', summary: 'Svelte markup types for <vertique-console>, type-only' }
 ]
 
 export const packageOf = (specifier: string): string => specifier.split('/').slice(0, 2).join('/')

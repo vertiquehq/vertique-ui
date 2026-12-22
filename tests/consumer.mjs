@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
-import { buildFrameworks } from './frameworks/build.mjs'
+import { buildFrameworks, checkConsoleBindings } from './frameworks/build.mjs'
 import { checkPortability } from '@vertique/ui-build/portability'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -268,6 +268,7 @@ try {
   } finally {
     await writeFile(columns, clean)
   }
+  await checkConsoleBindings(fixture)
   // A standalone example cannot accidentally depend on the shell, even through a type import.
   await rm(manifests.get('console').folder, { recursive: true })
   await buildFrameworks(fixture, join(target, 'frameworks'))

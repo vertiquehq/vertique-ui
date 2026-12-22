@@ -71,22 +71,70 @@ export interface FormInput {
   readonly scope?: readonly unknown[] | undefined
 }
 
-export interface FormElement extends HTMLElement {
-  context?: UiContext
-  schema?: unknown
-  values?: unknown
-  hints?: unknown
-  fieldModes?: FieldModes
-  fields?: FieldRegistry
-  labels?: LabelResolver
-  renderer?: FormRenderer
-  identity?: string
-  noInput?: boolean
-  expected?: boolean
-  issues?: readonly FieldIssue[]
-  disabled: boolean
+/** Detail of `vertique-form-dirty`: whether the draft now differs from its starting values. */
+export interface FormDirtyDetail {
   readonly dirty: boolean
+}
+
+/** Detail of `vertique-form-state`: what the form now shows. */
+export interface FormStateDetail {
+  readonly state: FormState
+}
+
+/** Detail of `vertique-form-discarded`: always empty. The old draft is gone. */
+export type FormDiscardedDetail = Record<string, never>
+
+/**
+ * Every event `<vertique-form>` fires. All of them bubble and cross shadow boundaries. The names key the
+ * map, so `addEventListener` and framework event bindings give the detail its type.
+ */
+export interface FormElementEventMap {
+  /** Fires when `dirty` flips, with the new value. Not fired again while it stays the same. */
+  'vertique-form-dirty': CustomEvent<FormDirtyDetail>
+  /** Fires when the inputs change and the form rebuilds its draft, with what the form now shows. */
+  'vertique-form-state': CustomEvent<FormStateDetail>
+  /** Fires when a new schema, identity or prefill replaces a draft that had unsaved changes. */
+  'vertique-form-discarded': CustomEvent<FormDiscardedDetail>
+  /**
+   * Fires when the host's renderer throws and the form falls back to its plain state. The detail is whatever
+   * the form definition's `rendererFailureDetail` returns, an empty object by default.
+   */
+  'vertique-renderer-failed': CustomEvent<unknown>
+}
+
+/** The element as a host sees it. */
+export interface FormElement extends HTMLElement {
+  /** The host's context: session, locale and permissions. Without a live one the form shows nothing. */
+  context?: UiContext
+  /** The JSON Schema of the value. Without one the form is empty, or raw when a renderer is set. */
+  schema?: unknown
+  /** Prefill for the draft. A change starts a new draft unless the form definition stops watching values. */
+  values?: unknown
+  /** Display hints keyed by JSON Pointer. They never change validation. */
+  hints?: unknown
+  /** Fields the application makes `readonly`, `hidden` or `excluded`, keyed by JSON Pointer. Never from hints. */
+  fieldModes?: FieldModes
+  /** Named field widgets that hints can ask for. */
+  fields?: FieldRegistry
+  /** Application labels for fields and enumeration values. */
+  labels?: LabelResolver
+  /** A trusted application renderer that takes over the body of the form. */
+  renderer?: FormRenderer
+  /** A change starts a new draft and a fresh renderer. */
+  identity?: string
+  /** The form takes no input and shows nothing to edit. */
+  noInput?: boolean
+  /** An input is expected, so a missing schema is explained instead of leaving the form empty. */
+  expected?: boolean
+  /** Problems the server reported for the last submission, shown on their fields. */
+  issues?: readonly FieldIssue[]
+  /** Disables every control. Reflected as the `disabled` attribute. */
+  disabled: boolean
+  /** True while the draft differs from its starting values. Read-only: the form owns it. */
+  readonly dirty: boolean
+  /** Checks the draft and shows the problems. Resolves with the exact value when it is valid. */
   validate(): Promise<FormValidation>
+  /** Drops the draft and starts again from the current inputs. */
   reset(): void
   /** True when nothing is dirty or the user confirms losing the draft. Call before replacing the form. */
   confirmDiscard(): Promise<boolean>
@@ -318,7 +366,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     const wasDirty = this.dirty
     this.#teardown()
     this.#applied = { schemaKey, key, scope, context: this.context }
-    if (wasDirty) this.emit('vertique-form-discarded', {})
+    if (wasDirty) this.#fire('vertique-form-discarded', {})
     this.#build()
     this.#announceState()
   }
@@ -363,15 +411,20 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     return this.#live() ? this.input().renderer : undefined
   }
 
+  /** Fires an event of the public event map. The name decides the detail type. */
+  #fire<K extends keyof FormElementEventMap>(name: K, detail: FormElementEventMap[K]['detail']): void {
+    this.emit(name, detail)
+  }
+
   #announceState(): void {
-    this.emit('vertique-form-state', { state: this.#state })
+    this.#fire('vertique-form-state', { state: this.#state })
   }
 
   #announceDirty(): void {
     const dirty = this.dirty
     if (dirty !== this.#lastDirty) {
       this.#lastDirty = dirty
-      this.emit('vertique-form-dirty', { dirty })
+      this.#fire('vertique-form-dirty', { dirty })
     }
   }
 
@@ -638,7 +691,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
   }
 
   #rendererFailed(): void {
-    this.emit('vertique-renderer-failed', this.rendererFailureDetail())
+    this.#fire('vertique-renderer-failed', this.rendererFailureDetail())
     if (this.#state === 'raw') this.#state = 'unsupported'
     this.requestUpdate()
   }
@@ -815,4 +868,5 @@ declare global {
   interface HTMLElementTagNameMap {
     'vertique-form': FormElement
   }
+  interface HTMLElementEventMap extends FormElementEventMap {}
 }

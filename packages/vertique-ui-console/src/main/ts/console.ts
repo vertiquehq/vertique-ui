@@ -16,7 +16,7 @@ import {
 } from './saved-views.js'
 import { buildEntries, moveIndex, permittedCommands, rankEntries, type SearchEntry } from './search.js'
 import type {
-  ConsoleCommand, ConsoleIntent, ConsoleOverviewCard, ConsoleRoute, ConsoleSavedView, ConsoleSavedViewStore
+  ConsoleCommand, ConsoleElementEventMap, ConsoleIntent, ConsoleOverviewCard, ConsoleRoute, ConsoleSavedView, ConsoleSavedViewStore
 } from './types.js'
 import {
   OVERVIEW_ID, groupViews, initials, normalizeViews, permittedViews, resolveSelection, type Selection
@@ -299,11 +299,16 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     void this.updateComplete.then(() => {
       const after = this.selectionId()
       if (after !== undefined && after !== before) {
-        this.emit('vertique-view-selected', { id: after })
+        this.fire('vertique-view-selected', { id: after })
         this.say(this.t('console.opened', 'Opened {name}', { name: this.selectionLabel() }))
         this.focusMainRegion()
       }
     })
+  }
+
+  /** Fires an event of the public event map. The name decides the detail type. */
+  private fire<K extends keyof ConsoleElementEventMap>(name: K, detail: ConsoleElementEventMap[K]['detail']): void {
+    this.emit(name, detail)
   }
 
   private readLocation(): void {
@@ -345,7 +350,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
       else window.history.pushState(null, '', url)
     }
     if (changedView) {
-      this.emit('vertique-view-selected', { id: view, params: clean })
+      this.fire('vertique-view-selected', { id: view, params: clean })
       const label = view === OVERVIEW_ID ? this.t('console.overview', 'Overview') : this.permitted.find((v) => v.id === view)?.label ?? ''
       this.say(this.t('console.opened', 'Opened {name}', { name: label }))
     }
@@ -800,7 +805,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
         <span class="tile-icon">${icon(symbol)}</span>
         ${label}
         ${card.refreshable && card.status !== 'loading'
-          ? html`<button class="tile-refresh" type="button" aria-label=${this.t('console.refresh.aria', 'Refresh {name}', { name: card.label })} @click=${() => this.emit('vertique-overview-refresh', { id: card.id })}>${icon('refresh-cw')}<span class="vh">${this.t('console.refresh', 'Refresh')}</span></button>`
+          ? html`<button class="tile-refresh" type="button" aria-label=${this.t('console.refresh.aria', 'Refresh {name}', { name: card.label })} @click=${() => this.fire('vertique-overview-refresh', { id: card.id })}>${icon('refresh-cw')}<span class="vh">${this.t('console.refresh', 'Refresh')}</span></button>`
           : nothing}
       </div>
       <div class="figure"><strong>${figure.value}</strong><span>${figure.basis}</span></div>

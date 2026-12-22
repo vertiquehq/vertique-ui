@@ -1,22 +1,9 @@
-import { useRef, useState, type Ref } from 'react'
+import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { FormElement } from '@vertique/ui-forms'
-import type { VertiqueTableElement } from '@vertique/ui-table'
+import type {} from '@vertique/ui-forms/react'
+import type {} from '@vertique/ui-table/react'
 import { columns, context, indexOfRow, rows, schema, validate, values } from './data.js'
-
-declare module 'react' {
-  namespace JSX {
-    interface IntrinsicElements {
-      'vertique-table': Pick<VertiqueTableElement, 'context' | 'caption' | 'columns' | 'rows' | 'selectable' | 'selectedId'> & {
-        'onvertique-table-row-selected': (event: Event) => void
-      }
-      'vertique-form': Pick<FormElement, 'context' | 'schema' | 'values'> & {
-        ref: Ref<FormElement>
-        'onvertique-form-dirty': (event: CustomEvent<{ dirty: boolean }>) => void
-      }
-    }
-  }
-}
 
 function App() {
   const [mounted, mount] = useState(true)

@@ -24,7 +24,18 @@ export type {
 export { WidgetHost } from './form-widget-host.js'
 export { createMoneyWidget } from './form-widgets.js'
 export { createFormElement, registerForm } from './form.js'
-export type { FormDefinition, FormBinding, FormValidation, FormState, FormInput, FormElement } from './form.js'
+export type {
+  FormDefinition,
+  FormBinding,
+  FormValidation,
+  FormState,
+  FormInput,
+  FormElement,
+  FormElementEventMap,
+  FormDirtyDetail,
+  FormStateDetail,
+  FormDiscardedDetail
+} from './form.js'
 export { compileSchema } from './schema-compile.js'
 export type { UnsupportedReason, SchemaProblem, ObjectNode, SchemaNode, CompiledSchema } from './schema-compile.js'
 export { isDate, isDateTime, validateValue } from './schema-validate.js'

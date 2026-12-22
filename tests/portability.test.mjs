@@ -148,3 +148,52 @@ test('rejects a second declaration branch hidden behind a require condition', ()
     files: { 'other.d.cts': "export type { Thing } from 'vendor-lib'\n" },
   }), /explicit ESM types and import targets/)
 })
+
+// A types-only `./react` entry is audited by its own rule, never as an index declaration.
+function withFramework(file, extra = {}) {
+  const root = workspace({
+    entries: { '.': 'dist/index' },
+    files: { 'dist/index.d.ts': 'export interface Element1 { name: string }\n', 'dist/react.d.ts': file, ...extra.files },
+  })
+  const dir = join(root, 'node_modules/@sample/view')
+  write(join(dir, 'package.json'), JSON.stringify({
+    name: '@sample/view', version: '1.0.0', type: 'module',
+    exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' }, './react': { types: './dist/react.d.ts' }, ...extra.exports },
+  }))
+  return () => checkPortability({ root, packages: ['@sample/view'], strict: true })
+}
+
+const reactEntry = "import type { DetailedHTMLProps } from 'react'\nimport type { Element1 } from './index.js'\n" +
+  "type Props = Partial<Pick<Element1, 'name'>>\ndeclare module 'react' { namespace JSX { interface IntrinsicElements { 'x-a': Props } } }\nexport {}\n"
+
+test('accepts a framework entry that only augments its framework from the package entry', () => {
+  assert.doesNotThrow(withFramework(reactEntry))
+})
+
+test('rejects a framework entry that imports another vendor or a runtime value', () => {
+  assert.throws(withFramework(reactEntry.replace("'react' {", "'vendor-lib' {")), /may not augment vendor-lib/)
+  assert.throws(withFramework("import type { Thing } from 'vendor-lib'\n" + reactEntry), /may not import vendor-lib/)
+  assert.throws(withFramework("import { Element1 } from './index.js'\n" + reactEntry), /must use import type/)
+  assert.throws(withFramework(reactEntry + 'export const value = 1\n'), /unexpected statement/)
+})
+
+test('rejects a framework entry without a module marker or with a runtime branch', () => {
+  assert.throws(withFramework(reactEntry.replace('export {}\n', '')), /must be a module with export \{\}/)
+  assert.throws(withFramework(reactEntry, {
+    exports: { './react': { types: './dist/react.d.ts', import: './dist/react.js' } },
+  }), /types-only \.\/react export/)
+})
+
+test('rejects an index declaration that imports a framework entry', () => {
+  assert.throws(withFramework(reactEntry, { files: { 'dist/index.d.ts': "export * from './react.js'\n" } }),
+    /Unresolved import: react/)
+})
+
+test('rejects a framework entry that reaches a file that is not a declared entry, inline imports and reference directives', () => {
+  assert.throws(withFramework(reactEntry.replace("'./index.js'", "'./hidden.js'"), {
+    files: { 'dist/hidden.d.ts': 'export interface Element1 { name: string }\n' },
+  }), /may not import \.\/hidden\.js/)
+  assert.throws(withFramework(reactEntry.replace("'./index.js'", "'./react.js'")), /may not import \.\/react\.js/)
+  assert.throws(withFramework(reactEntry + "type Key = import('vendor-lib').Thing\n"), /may not use an inline import type/)
+  assert.throws(withFramework('/// <reference types="vendor-lib" />\n' + reactEntry), /may not use a reference directive/)
+})

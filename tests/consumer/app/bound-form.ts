@@ -37,7 +37,8 @@ export function open(context: UiContext) {
     document.body.append(button)
   }
   form.addEventListener('vertique-renderer-failed', event => {
-    if (event instanceof CustomEvent) form.dataset.failed = event.detail.item
+    // The form definition decides the detail, so the event map leaves it `unknown`.
+    form.dataset.failed = (event.detail as { item: string }).item
   })
   document.body.append(form)
   action('Refresh item', () => { form.item = { id: 'item-1', name: 'Compass' } })

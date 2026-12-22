@@ -13,7 +13,10 @@ const foundation = [
   '@vertique/ui-table', '@vertique/ui-forms', '@vertique/ui-console',
 ]
 
-function publicEntries(modules, packages) {
+// Opt-in type-only entries for a host framework. Only these files may import that framework.
+const frameworkModules = { react: ['react'], vue: ['vue'], svelte: ['svelte/elements'] }
+
+function publicEntries(modules, packages, frameworks) {
   const entries = []
   for (const name of packages) {
     const pkg = JSON.parse(readFileSync(join(modules, name, 'package.json'), 'utf8'))
@@ -21,7 +24,19 @@ function publicEntries(modules, packages) {
     const peers = Object.keys(pkg.peerDependencies ?? {})
     if (peers.length) throw Error(name + ' requires peers: ' + peers.join(', '))
     const before = entries.length
+    // The declared entry files a framework entry may import, relative to dist.
+    const own = new Set(Object.entries(pkg.exports ?? {}).flatMap(([key, target]) =>
+      typeof target?.types === 'string' && /^\.\/dist\/[\w-]+\.d\.ts$/.test(target.types) &&
+        !Object.hasOwn(frameworkModules, key.slice(2)) ? ['./' + target.types.slice(7).replace(/\.d\.ts$/, '.js')] : []))
     for (const [key, target] of Object.entries(pkg.exports ?? {})) {
+      const framework = key.slice(2)
+      if (key.startsWith('./') && Object.hasOwn(frameworkModules, framework)) {
+        if (Object.keys(target ?? {}).join(',') !== 'types' || target.types !== './dist/' + framework + '.d.ts') {
+          throw Error(name + ' needs a types-only ' + key + ' export')
+        }
+        frameworks.push({ name, framework, file: join(modules, name, target.types), own })
+        continue
+      }
       if (key.endsWith('.css') && typeof target === 'string' && target.endsWith('.css')) continue
       // Only a single ESM type target is supported. Never silently skip a second
       // declaration branch selected by require, browser or another condition.
@@ -122,13 +137,48 @@ function findings(entry, { roots, graph, files }) {
   })
 }
 
+// A framework entry is a module that only augments its own framework, with type imports of the
+// package's entries. It is never reachable from an index declaration.
+function checkFramework({ name, framework, file, own }, errors) {
+  let text
+  try { text = readFileSync(file, 'utf8') } catch { errors.push(name + ': missing ' + framework + ' declaration file'); return }
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const allowed = frameworkModules[framework]
+  let module = false
+  const reject = (what, id) => errors.push(name + ' ./' + framework + ': ' + what + ' ' + id)
+  for (const node of source.statements) {
+    if (ts.isImportDeclaration(node)) {
+      const id = node.moduleSpecifier.text
+      if (!node.importClause?.isTypeOnly) reject('must use import type for', id)
+      else if (!allowed.includes(id) && !own.has(id)) reject('may not import', id)
+    } else if (ts.isModuleDeclaration(node)) {
+      if (!allowed.includes(node.name.text)) reject('may not augment', node.name.text)
+    } else if (ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier || node.exportClause?.elements.length) reject('may only contain', 'export {}')
+      else module = true
+    } else if (!ts.isTypeAliasDeclaration(node)) {
+      reject('contains an unexpected statement', ts.SyntaxKind[node.kind])
+    }
+  }
+  if (!module) errors.push(name + ' ./' + framework + ': must be a module with export {}')
+  // Inline type imports and reference directives bypass the import checks above.
+  const references = [...source.referencedFiles, ...source.typeReferenceDirectives, ...source.libReferenceDirectives]
+  if (references.length) reject('may not use a reference directive:', references.map(ref => ref.fileName).join(', '))
+  ts.forEachChild(source, function visit(node) {
+    if (ts.isImportTypeNode(node)) reject('may not use an inline import type', node.getText(source))
+    ts.forEachChild(node, visit)
+  })
+}
+
 /** Audit extracted packages. Strict mode never accepts a migration baseline. */
 export function checkPortability({ root, packages, examples = {}, baseline = {}, strict = false }) {
   root = realpathSync(root)
-  const entries = publicEntries(join(root, 'node_modules'), packages)
+  const frameworks = []
+  const entries = publicEntries(join(root, 'node_modules'), packages, frameworks)
   const data = declarations(root, packages, entries, examples)
   const errors = []
   const known = []
+  for (const entry of frameworks) checkFramework(entry, errors)
   for (const entry of entries) {
     const expected = new Set(strict ? [] : baseline[entry] ?? [])
     for (const { key, direct } of findings(entry, data)) {

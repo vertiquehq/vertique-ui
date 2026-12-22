@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,7 +34,7 @@ async function installBuilder(root) {
   return import(pathToFileURL(entry))
 }
 
-async function writeSample(root) {
+async function writeSample(root, { source, exports, customElements = 'dist/custom-elements.json' } = {}) {
   const dir = join(root, 'packages/sample-ui')
   await mkdir(join(dir, 'src/main/ts'), { recursive: true })
   await writeFile(join(root, 'tsconfig.json'), JSON.stringify({
@@ -44,10 +45,10 @@ async function writeSample(root) {
   }))
   await writeFile(join(dir, 'package.json'), JSON.stringify({
     name: '@sample/sample-ui', version: '0.1.0', type: 'module',
-    exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
-    customElements: 'dist/custom-elements.json',
+    exports: exports ?? { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
+    ...customElements && { customElements },
   }))
-  await writeFile(join(dir, 'src/main/ts/index.ts'), `
+  await writeFile(join(dir, 'src/main/ts/index.ts'), source ?? `
     export interface SampleItem extends HTMLElement { quantity: number }
     declare global { interface HTMLElementTagNameMap { 'sample-item': SampleItem } }
     export function registerSample() {
@@ -82,6 +83,8 @@ test('packed ui-build builds a typed element without a foundation workspace or L
   assert.equal(element.tagName, 'sample-item')
   assert.equal(element.name, 'SampleItem')
   assert.equal(element.members.find(member => member.name === 'quantity')?.type.text, 'number')
+  assert.equal('events' in element, false, 'an element without an event map has no events key')
+  assert.equal(existsSync(join(dist, 'react.d.ts')), false, 'no framework entry without an export')
 
   const assets = join(dir, 'dist-java/META-INF/vertique-ui/sample-ui')
   const bytes = await readFile(join(assets, 'index.js'))
@@ -130,4 +133,118 @@ export const lazy = async () => (await import('lit')).nothing
     sample.pkg.dependencies = { [id]: range }
     await assert.rejects(() => buildPackages(options), error)
   }
+})
+
+const documented = `
+  export interface SampleChange { readonly quantity: number }
+  /** Every event the sample fires. */
+  export interface SampleItemEventMap {
+    /** Fires when the quantity changes. */
+    'sample-change': CustomEvent<SampleChange>
+    'sample-reset': CustomEvent<Record<string, never>>
+  }
+  export interface SampleItem extends HTMLElement {
+    /** How many. */
+    quantity: number
+    /** Counted by the element. */
+    readonly total: number
+    /** Adds an amount. */
+    add(amount: number, note?: string): Promise<boolean>
+    clear(): void
+  }
+  declare global { interface HTMLElementTagNameMap { 'sample-item': SampleItem } }
+  export function registerSample() {
+    customElements.define('sample-item', class extends HTMLElement { quantity = 1 })
+  }
+`
+const frameworkExports = {
+  '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+  './react': { types: './dist/react.d.ts' },
+  './vue': { types: './dist/vue.d.ts' },
+}
+
+async function buildDocumented(t, options = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'ui-build-elements-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { readPackages, buildPackages } = await installBuilder(root)
+  const dir = await writeSample(root, { source: documented, ...options })
+  const packages = readPackages(root, { scope: '@sample' })
+  const config = { root, packages, version: '0.1.0', elements: { 'sample-ui': { 'sample-item': 'index' } }, names: ['sample-ui'] }
+  return { dir, run: (change = {}) => buildPackages({ ...config, ...change }) }
+}
+
+test('the manifest lists read-only fields, methods and the events of the event map', async t => {
+  const { dir, run } = await buildDocumented(t)
+  await run()
+  const [element] = (await json(join(dir, 'dist/custom-elements.json'))).modules[0].declarations
+  const members = Object.fromEntries(element.members.map(member => [member.name, member]))
+  assert.deepEqual(Object.keys(members), ['quantity', 'total', 'add', 'clear'])
+  assert.deepEqual(members.quantity, { name: 'quantity', kind: 'field', type: { text: 'number' }, description: 'How many.' })
+  assert.deepEqual(members.total, {
+    name: 'total', kind: 'field', type: { text: 'number' }, description: 'Counted by the element.', readonly: true,
+  })
+  assert.deepEqual(members.add, {
+    name: 'add', kind: 'method', description: 'Adds an amount.',
+    parameters: [{ name: 'amount', type: { text: 'number' } }, { name: 'note', type: { text: 'string' }, optional: true }],
+    return: { type: { text: 'Promise<boolean>' } },
+  })
+  assert.deepEqual(members.clear.parameters, [])
+  assert.deepEqual(members.clear.return, { type: { text: 'void' } })
+  assert.deepEqual(element.events, [
+    { name: 'sample-change', type: { text: 'CustomEvent<SampleChange>' }, description: 'Fires when the quantity changes.' },
+    { name: 'sample-reset', type: { text: 'CustomEvent<Record<string, never>>' }, description: '' },
+  ])
+})
+
+test('a declared framework export writes a types-only entry for each element and nothing else', async t => {
+  const { dir, run } = await buildDocumented(t, { exports: frameworkExports })
+  await run()
+  const react = await readFile(join(dir, 'dist/react.d.ts'), 'utf8')
+  assert.match(react, /import type \{ SampleItem, SampleItemEventMap \} from '\.\/index\.js'/)
+  assert.match(react, /Partial<Pick<SampleItem, 'quantity'>>/)
+  assert.match(react, /declare module 'react'/)
+  assert.match(react, /export \{\}/)
+  assert.doesNotMatch(react, /total|readonly/)
+  const vue = await readFile(join(dir, 'dist/vue.d.ts'), 'utf8')
+  assert.match(vue, /declare module 'vue'/)
+  assert.equal(existsSync(join(dir, 'dist/svelte.d.ts')), false)
+  assert.doesNotMatch(await readFile(join(dir, 'dist/index.d.ts'), 'utf8'), /react|vue/)
+})
+
+test('a framework export must be types-only and needs an element to describe', async t => {
+  const { run } = await buildDocumented(t, {
+    exports: { '.': frameworkExports['.'], './react': { types: './dist/react.d.ts', import: './dist/react.js' } },
+  })
+  await assert.rejects(() => run(), /\.\/react export must be exactly/)
+
+  const bare = await buildDocumented(t, { exports: frameworkExports, customElements: false })
+  await assert.rejects(() => bare.run({ elements: {} }), /framework export needs the package to declare elements/)
+})
+
+test('an element without an event map still lists its methods and read-only fields, and no events', async t => {
+  const { dir, run } = await buildDocumented(t, {
+    source: documented.replace(/\s*\/\*\* Every event[\s\S]*?\n  }\n(?=  export interface SampleItem )/, '\n')
+      .replace('clear(): void', 'clear(...parts: string[]): void'),
+  })
+  await run()
+  const [element] = (await json(join(dir, 'dist/custom-elements.json'))).modules[0].declarations
+  assert.equal('events' in element, false)
+  assert.equal(element.members.find(member => member.name === 'total').readonly, true)
+  const clear = element.members.find(member => member.name === 'clear')
+  assert.equal(clear.kind, 'method')
+  assert.deepEqual(clear.parameters, [{ name: 'parts', type: { text: 'string[]' }, rest: true }])
+})
+
+test('an event map must be exported from the element entry, and a type alias works', async t => {
+  const hidden = await buildDocumented(t)
+  await writeFile(join(hidden.dir, 'src/main/ts/item.ts'), documented)
+  await writeFile(join(hidden.dir, 'src/main/ts/index.ts'),
+    "export type { SampleItem } from './item.js'\nexport { registerSample } from './item.js'\n")
+  await assert.rejects(() => hidden.run(), /SampleItemEventMap is declared for sample-item but not exported from the index\.ts entry/)
+  const alias = await buildDocumented(t, {
+    source: documented.replace(/export interface SampleItemEventMap (\{[\s\S]*?\n  \})/, 'export type SampleItemEventMap = $1'),
+  })
+  await alias.run()
+  const [element] = (await json(join(alias.dir, 'dist/custom-elements.json'))).modules[0].declarations
+  assert.deepEqual(element.events.map(event => event.name), ['sample-change', 'sample-reset'])
 })

@@ -23,6 +23,31 @@ Use it when an application has several views and wants one consistent frame. A s
 Call `registerConsole()` once. Properties: `context`, `views`, `activeView`, `params`, `basePath`, `userName`, `workspace`,
 `overview`, `commands`, `savedViewStore`, `intents`, `linkFor`, `shortcuts`.
 
+### Events
+
+`ConsoleElementEventMap` names every event with its detail type. Both bubble and cross shadow boundaries.
+
+| Event | Detail | Fires |
+| --- | --- | --- |
+| `vertique-view-selected` | `ConsoleViewSelectedDetail` (`{ id, params? }`) | The selected view changes. A change from the browser history carries only `id`. |
+| `vertique-overview-refresh` | `ConsoleOverviewRefreshDetail` (`{ id }`) | The person presses refresh on a `refreshable` overview card. |
+
+### Framework types
+
+The package ships type-only entries, so a host needs no hand-written element declarations. Import the one for your framework once, anywhere in the project. The main entry never imports a framework.
+
+```ts
+import type {} from '@vertique/ui-console/react'   // React 19 JSX
+import type {} from '@vertique/ui-console/vue'     // Vue 3.5: the tag's props and $emit events
+import type {} from '@vertique/ui-console/svelte'  // Svelte 5: the tag's attributes and handlers
+```
+
+Each entry declares the tag for its framework. React types the JSX tag with the writable properties above and an `onvertique-view-selected` handler prop. Vue registers the tag in `GlobalComponents` with its props and `$emit` events, for Vue's template type checking. Svelte adds the tag's attributes and `on<event>` handlers, such as `onvertique-view-selected`, to `svelte/elements`. Each handler receives the typed event. Only the writable properties are accepted. A misspelled property or a wrong detail field fails to compile in React and in plain TypeScript.
+
+Plain pages get the same typing from the event map: `document.createElement('vertique-console').addEventListener('vertique-view-selected', event => event.detail.id)`. `ConsoleElementEventMap` names every event and its detail type.
+
+Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. For typed access, read the element through `viewChild.required<ElementRef<ConsoleElement>>('ref')` (or `@ViewChild`), and type a handler's `$event` with `ConsoleElementEventMap['vertique-view-selected']` or listen with `addEventListener` on the element.
+
 ### Routing
 
 The host owns routing. Either set `activeView` and `params` and listen to `vertique-view-selected`, or give `basePath` and let the

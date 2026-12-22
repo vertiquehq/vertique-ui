@@ -25,8 +25,32 @@ Call `registerTable()` once. Properties: `context`, `caption`, `columns`, `rows`
 
 ### Events
 
-`vertique-table-filter`, `vertique-table-sort`, `vertique-table-page`, `vertique-table-columns` and `vertique-table-row-selected`
-carry the person's request. The host loads the next result and sets the properties again; setting a property raises no event.
+Each event carries the person's request. The host loads the next result and sets the properties again; setting a property raises
+no event. `VertiqueTableElementEventMap` names every event with its detail type.
+
+| Event | Detail | Fires |
+| --- | --- | --- |
+| `vertique-table-filter` | `TableFilterDetail` | The person applies or clears the filters. |
+| `vertique-table-sort` | `TableSortDetail` | The person activates a column heading. |
+| `vertique-table-page` | `TablePageDetail` | The person asks for the next or previous page. |
+| `vertique-table-columns` | `TableColumnsDetail` | The person shows or hides a column. |
+| `vertique-table-row-selected` | `TableRowSelectedDetail` | The person opens a row of a `selectable` table. |
+
+### Framework types
+
+The package ships type-only entries, so a host needs no hand-written element declarations. Import the one for your framework once, anywhere in the project. The main entry never imports a framework.
+
+```ts
+import type {} from '@vertique/ui-table/react'   // React 19 JSX
+import type {} from '@vertique/ui-table/vue'     // Vue 3.5: the tag's props and $emit events
+import type {} from '@vertique/ui-table/svelte'  // Svelte 5: the tag's attributes and handlers
+```
+
+Each entry declares the tag for its framework. React types the JSX tag with the writable properties above and an `onvertique-table-sort` handler prop. Vue registers the tag in `GlobalComponents` with its props and `$emit` events, for Vue's template type checking. Svelte adds the tag's attributes and `on<event>` handlers, such as `onvertique-table-sort`, to `svelte/elements`. Each handler receives the typed event. Only the writable properties are accepted. A misspelled property or a wrong detail field fails to compile in React and in plain TypeScript.
+
+Plain pages get the same typing from the event map: `document.createElement('vertique-table').addEventListener('vertique-table-sort', event => event.detail.columnId)`. `VertiqueTableElementEventMap` names every event and its detail type.
+
+Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. For typed access, read the element through `viewChild.required<ElementRef<VertiqueTableElement>>('ref')` (or `@ViewChild`), and type a handler's `$event` with `VertiqueTableElementEventMap['vertique-table-sort']` or listen with `addEventListener` on the element.
 
 ### Paging
 

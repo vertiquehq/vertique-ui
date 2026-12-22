@@ -10,7 +10,8 @@ export type {
   TablePageDetail,
   TableRowSelectedDetail,
   TableSortDetail,
-  VertiqueTableElement
+  VertiqueTableElement,
+  VertiqueTableElementEventMap
 } from './table.js'
 export type { SortDirection, TableColumn, TableFilter, TableFilterOption, TableRow, TableSort } from './table-state.js'
 
@@ -18,9 +19,3 @@ export type { SortDirection, TableColumn, TableFilter, TableFilterOption, TableR
 // column choice and the row identity.
 export { TableModel } from './table-model.js'
 export type { ModelColumn, ModelRow, TableHost, TableHostController, TableModelOptions, TableView } from './table-model.js'
-
-declare global {
-  interface HTMLElementTagNameMap {
-    'vertique-table': import('./table.js').VertiqueTableElement
-  }
-}

@@ -20,8 +20,34 @@ Use it when a server describes what it needs (a command's schema) and the page s
 ### Element
 
 Call `registerForm()` once. Properties: `context`, `schema`, `values`, `hints`, `fieldModes`, `fields`, `labels`, `renderer`, `identity`,
-`noInput`, `expected`, `issues`, `disabled`, `dirty`. Methods: `validate()`, `reset()`, `confirmDiscard()`. Events:
-`vertique-form-state`, `vertique-form-dirty`, `vertique-form-discarded`, `vertique-renderer-failed`.
+`noInput`, `expected`, `issues`, `disabled`, `dirty`. Methods: `validate()`, `reset()`, `confirmDiscard()`. `dirty` is read-only.
+
+### Events
+
+Every event bubbles and crosses shadow boundaries. `FormElementEventMap` names them with their detail types.
+
+| Event | Detail | Fires |
+| --- | --- | --- |
+| `vertique-form-dirty` | `FormDirtyDetail` (`{ dirty: boolean }`) | When `dirty` flips. |
+| `vertique-form-state` | `FormStateDetail` (`{ state: FormState }`) | When the inputs change and the draft is rebuilt. |
+| `vertique-form-discarded` | `FormDiscardedDetail` (`{}`) | When new inputs replace a draft with unsaved changes. |
+| `vertique-renderer-failed` | `unknown` | When the application renderer throws. A form definition made with `createFormElement` supplies the detail. |
+
+### Framework types
+
+The package ships type-only entries, so a host needs no hand-written element declarations. Import the one for your framework once, anywhere in the project. The main entry never imports a framework.
+
+```ts
+import type {} from '@vertique/ui-forms/react'   // React 19 JSX
+import type {} from '@vertique/ui-forms/vue'     // Vue 3.5: the tag's props and $emit events
+import type {} from '@vertique/ui-forms/svelte'  // Svelte 5: the tag's attributes and handlers
+```
+
+Each entry declares the tag for its framework. React types the JSX tag with the writable properties above and an `onvertique-form-dirty` handler prop. Vue registers the tag in `GlobalComponents` with its props and `$emit` events, for Vue's template type checking. Svelte adds the tag's attributes and `on<event>` handlers, such as `onvertique-form-dirty`, to `svelte/elements`. Each handler receives the typed event. Only the writable properties are accepted; `dirty` is read-only, so binding it is a compile error. A misspelled property or a wrong detail field fails to compile in React and in plain TypeScript.
+
+Plain pages get the same typing from the event map: `document.createElement('vertique-form').addEventListener('vertique-form-dirty', event => event.detail.dirty)`. `FormElementEventMap` names every event and its detail type.
+
+Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. For typed access, read the element through `viewChild.required<ElementRef<FormElement>>('ref')` (or `@ViewChild`), and type a handler's `$event` with `FormElementEventMap['vertique-form-dirty']` or listen with `addEventListener` on the element.
 
 ### Exact values
 

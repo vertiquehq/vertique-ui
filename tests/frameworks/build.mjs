@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { cp, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { transformAsync } from '@babel/core'
 import linker from '@angular/compiler-cli/linker/babel'
@@ -21,12 +21,35 @@ const linkAngular = {
   },
 }
 
+// A host that imports a framework entry has that framework installed beside the packed packages.
+// Make the same true here, so the entry's own `import type ... from 'react'` resolves.
+async function installFrameworkTypes(fixture, deps) {
+  const modules = join(fixture, 'node_modules')
+  await mkdir(join(modules, '@types'), { recursive: true })
+  for (const name of ['react', 'vue', 'svelte', '@types/react']) {
+    await symlink(await realpath(join(deps, name)), join(modules, name), 'dir')
+  }
+}
+
+/** Compile the console's typed entries while its pack is still installed. */
+export async function checkConsoleBindings(fixture) {
+  const root = join(fixture, 'console-bindings')
+  await cp(join(import.meta.dirname, 'console-bindings'), root, { recursive: true })
+  const deps = join(import.meta.dirname, 'node_modules')
+  await symlink(deps, join(root, 'node_modules'), 'dir')
+  await installFrameworkTypes(fixture, deps)
+  execFileSync(join(deps, '.bin', 'tsc'), ['-p', 'tsconfig.json'], { cwd: root, stdio: 'inherit' })
+}
+
 export async function buildFrameworks(fixture, target) {
   // Resolve all Vertique imports from the same extracted tarballs as the baseline consumer.
   const root = join(fixture, 'frameworks')
   await cp(join(import.meta.dirname, 'src'), root, { recursive: true })
   const deps = join(import.meta.dirname, 'node_modules')
   await symlink(deps, join(root, 'node_modules'), 'dir')
+  await installFrameworkTypes(fixture, deps).catch(error => {
+    if (error?.code !== 'EEXIST') throw error
+  })
   for (const [command, project] of [['tsc', 'tsconfig.json'], ['ngc', 'angular.json']]) {
     execFileSync(join(deps, '.bin', command), ['-p', project], { cwd: root, stdio: 'inherit' })
   }

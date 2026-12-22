@@ -6,6 +6,9 @@ export { createSessionSavedViewStore } from './saved-views.js'
 export type {
   ConsoleCommand,
   ConsoleElement,
+  ConsoleElementEventMap,
+  ConsoleOverviewRefreshDetail,
+  ConsoleViewSelectedDetail,
   ConsoleIntent,
   ConsoleOverviewCard,
   ConsoleRoute,

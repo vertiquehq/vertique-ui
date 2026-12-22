@@ -57,26 +57,50 @@ export interface TableRowSelectedDetail {
   readonly row: TableRow
 }
 
+/**
+ * Every event `<vertique-table>` fires. All of them bubble and cross shadow boundaries. The table never
+ * changes its own rows, filters, sort or page: the host answers each event by assigning new properties.
+ */
+export interface VertiqueTableElementEventMap {
+  /** Fires when the person applies or clears the filters, with every filter that still has a value. */
+  'vertique-table-filter': CustomEvent<TableFilterDetail>
+  /** Fires when the person activates a column heading, with the ordering to apply next. */
+  'vertique-table-sort': CustomEvent<TableSortDetail>
+  /** Fires when the person asks for another page. Never fires while `busy` or when that page does not exist. */
+  'vertique-table-page': CustomEvent<TablePageDetail>
+  /** Fires when the person shows or hides a column, with every column now shown. */
+  'vertique-table-columns': CustomEvent<TableColumnsDetail>
+  /** Fires when the person opens a row. Only rows of a `selectable` table can be opened. */
+  'vertique-table-row-selected': CustomEvent<TableRowSelectedDetail>
+}
+
 /** The element as a host sees it. */
 export interface VertiqueTableElement extends HTMLElement {
   /** The host's context, for the locale of the table's own texts. Optional. */
   context: UiContext | undefined
   /** The accessible name of the table. Required. */
   caption: string
+  /** The columns, in table order. Equal columns rebuilt on every render keep the person's column choice. */
   columns: readonly TableColumn[]
+  /** The rows to show, in the order given. The table never sorts, filters or slices them. */
   rows: readonly TableRow[]
   /** The row field that identifies a row. Defaults to `id`. */
   rowKey: string
+  /** The filters to offer. */
   filters: readonly TableFilter[]
   /** The filter values the host currently applies. */
   filterValues: Readonly<Record<string, string>>
+  /** The ordering the host currently applies, shown on the column headings. */
   sort: TableSort | undefined
+  /** Another page follows the current one. Enables the next-page control. */
   hasNext: boolean
+  /** A page precedes the current one. Enables the previous-page control. */
   hasPrevious: boolean
   /** The host is loading. The table keeps its rows, marks itself busy and ignores paging requests. */
   busy: boolean
   /** Rows open on activation. */
   selectable: boolean
+  /** The id of the row to mark as current. */
   selectedId: string | undefined
 }
 
@@ -212,15 +236,20 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
 
   // ----- intent -------------------------------------------------------------------------------
 
+  /** Fires an event of the public event map. The name decides the detail type. */
+  #fire<K extends keyof VertiqueTableElementEventMap>(name: K, detail: VertiqueTableElementEventMap[K]['detail']): void {
+    this.emit(name, detail)
+  }
+
   #apply(event: Event): void {
     event.preventDefault()
-    this.emit('vertique-table-filter', { values: reportedFilterValues(this.#filters, this.#draft) } satisfies TableFilterDetail)
+    this.#fire('vertique-table-filter', { values: reportedFilterValues(this.#filters, this.#draft) })
   }
 
   #clear(): void {
     this.#draft = draftFrom(this.#filters, undefined)
     this.requestUpdate()
-    this.emit('vertique-table-filter', { values: {} } satisfies TableFilterDetail)
+    this.#fire('vertique-table-filter', { values: {} })
   }
 
   #edit(id: string, value: string): void {
@@ -229,23 +258,23 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
   }
 
   #sort(columnId: string): void {
-    this.emit('vertique-table-sort', nextSort(this.sort, columnId) satisfies TableSortDetail)
+    this.#fire('vertique-table-sort', nextSort(this.sort, columnId))
   }
 
   #page(direction: 'next' | 'previous'): void {
     const allowed = direction === 'next' ? this.hasNext : this.hasPrevious
     if (allowed && !this.busy) {
-      this.emit('vertique-table-page', { direction } satisfies TablePageDetail)
+      this.#fire('vertique-table-page', { direction })
     }
   }
 
   #toggleColumn(id: string, shown: boolean): void {
     this.#model.setShown(id, shown)
-    this.emit('vertique-table-columns', { shown: this.#model.shownIds() } satisfies TableColumnsDetail)
+    this.#fire('vertique-table-columns', { shown: this.#model.shownIds() })
   }
 
   #open(item: KeyedRow): void {
-    this.emit('vertique-table-row-selected', { rowId: item.id, row: item.row } satisfies TableRowSelectedDetail)
+    this.#fire('vertique-table-row-selected', { rowId: item.id, row: item.row })
   }
 
   // ----- render -------------------------------------------------------------------------------
@@ -366,4 +395,11 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
 /** Registers `<vertique-table>`. Importing this module defines nothing until this is called. */
 export function registerTable(): void {
   defineElement(TABLE_TAG, VertiqueTable)
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'vertique-table': VertiqueTableElement
+  }
+  interface HTMLElementEventMap extends VertiqueTableElementEventMap {}
 }

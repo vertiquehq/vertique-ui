@@ -5,6 +5,7 @@ import { join, relative, resolve } from 'node:path'
 import { build } from 'vite'
 import ts from 'typescript'
 import { writeElements } from './elements.mjs'
+import { frameworkExports, writeFrameworkEntries } from './frameworks.mjs'
 
 const foundation = '@vertique/'
 const assetRoot = pack => join(pack.dir, 'dist-java/META-INF/vertique-ui', pack.slug)
@@ -164,7 +165,13 @@ export async function buildPackages({ root, packages, version, elements = {}, na
     if (Boolean(declared) !== (pkg.customElements === 'dist/custom-elements.json')) {
       throw new Error(slug + ': element declarations and the customElements field disagree')
     }
-    if (declared) await writeElements(pack, program, declared)
+    if (!declared && frameworkExports(slug, pkg).length) {
+      throw new Error(slug + ': a framework export needs the package to declare elements')
+    }
+    if (declared) {
+      const model = await writeElements(pack, program, declared)
+      await writeFrameworkEntries(pack, model)
+    }
     if (slug === 'ui-design' && themeCss !== undefined) {
       await Promise.all([dist, target].map(dir => writeFile(join(dir, 'theme.css'), themeCss)))
     }

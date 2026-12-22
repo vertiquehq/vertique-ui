@@ -20,12 +20,29 @@ replacing a dirty draft and keep the current selection if the user declines.
 | Standalone host | How the example binds the elements |
 | --- | --- |
 | [Plain HTML and TypeScript](../../tests/frameworks/src/plain.ts) | Assign properties on the element and listen with `addEventListener`. |
-| [React 19](../../tests/frameworks/src/react.tsx) | Declare the two JSX tags, pass object props and use a ref for validation. |
-| [Vue 3](../../tests/frameworks/src/Editor.vue) | Mark the tags as custom elements in the [build](../../tests/frameworks/build.mjs) and use `.prop` bindings. |
+| [React 19](../../tests/frameworks/src/react.tsx) | Import the `./react` type entries, pass object props and use a ref for validation. |
+| [Vue 3](../../tests/frameworks/src/Editor.vue) | Mark the tags as custom elements in the [build](../../tests/frameworks/build.mjs) and use `.prop` bindings. Import the `./vue` entries to declare the tags' props and `$emit` events. |
 | [Angular](../../tests/frameworks/src/angular.ts) | Enable `CUSTOM_ELEMENTS_SCHEMA`, bind properties and events in the template and read the element through `viewChild`. |
-| [Svelte 5](../../tests/frameworks/src/Editor.svelte) | Pass properties directly and use `bind:this` for validation. |
+| [Svelte 5](../../tests/frameworks/src/Editor.svelte) | Pass properties directly and use `bind:this` for validation. Import the `./svelte` entries to declare the tags' attributes and handlers. |
 
 The [shared browser tests](../../tests/frameworks.spec.ts) run these five examples against packaged files with the console removed.
+
+### Typed elements in each framework
+
+Each package ships type-only entries (`@vertique/ui-forms/react`, `/vue`, `/svelte`, and the same for `ui-table` and `ui-console`). Import the one for your framework once and the elements are typed with no hand-written declarations: the writable properties are accepted, read-only ones are rejected, and every event has a detail type. The main entry never imports a framework.
+
+```ts
+import type {} from '@vertique/ui-forms/react'
+import type {} from '@vertique/ui-table/react'
+```
+
+- **React 19** types the JSX tags. `onvertique-form-dirty={event => event.detail.dirty}` gets a `boolean`; `dirty={true}` and a misspelled property fail to compile.
+- **Vue 3.5** registers each tag in `GlobalComponents` with its props and `$emit` events, for Vue's template type checking. Listen with `@vertique-form-dirty`.
+- **Svelte 5** adds each tag's attributes and `on<event>` handlers, such as `onvertique-form-dirty`, to `svelte/elements`.
+- **Plain TypeScript** needs no extra import: `addEventListener('vertique-form-dirty', event => event.detail.dirty)` is typed through the global event map, and `validate()` returns `Promise<FormValidation>`.
+- **Angular** binds with `CUSTOM_ELEMENTS_SCHEMA`. Read the element through `viewChild.required<ElementRef<FormElement>>('editor')` and type a handler's `$event` as `FormElementEventMap['vertique-form-dirty']`.
+
+The [typed assertions](../../tests/frameworks/src/typed-bindings.ts) check the React, plain TypeScript, Vue props and `$emit`, and Svelte attribute types. They do not run a template checker.
 
 ## The form: `<vertique-form>`
 
