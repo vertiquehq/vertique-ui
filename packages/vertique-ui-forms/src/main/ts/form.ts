@@ -3,10 +3,8 @@
 
 import { defineElement, type UiContext } from '@vertique/ui-core'
 import type { FieldIssue } from '@vertique/ui-core/transport'
-import { withUiContext, confirmAction, icon, sharedStyles } from '@vertique/ui-components'
+import { withUiContext, confirmAction, sharedStyles } from '@vertique/ui-components'
 import { LitElement, html, nothing, type PropertyDeclarations, type TemplateResult } from 'lit'
-import { live } from 'lit/directives/live.js'
-import { repeat } from 'lit/directives/repeat.js'
 import {
   addRow,
   applyValue,
@@ -25,33 +23,18 @@ import {
   type DraftState,
   type Mode
 } from './form-draft.js'
-import { lookupHint } from './form-hints.js'
-import { isExcluded, modeAt, writable, type FieldModes } from './form-modes.js'
+import { renderObject, type FieldEdits, type FieldView } from './form-fields.js'
+import { isExcluded, writable, type FieldModes } from './form-modes.js'
 import { describeProblem, describeReason, type MessageProblem } from './form-messages.js'
-import {
-  arrangeProperties,
-  buildFieldState,
-  compileCached,
-  createEnv,
-  enumLabel,
-  fieldDescription,
-  fieldLabel,
-  pickWidget,
-  type FormEnv
-} from './form-model.js'
+import { compileCached, createEnv, type FormEnv } from './form-model.js'
 import { numberInfo, type NumberInfo } from './form-number.js'
+import { RendererHost } from './form-renderer-host.js'
 import { formStyles } from './form-styles.js'
+import { focusField, focusFirstError, renderSummary, type SummaryView } from './form-summary.js'
 import { WidgetHost } from './form-widget-host.js'
-import type {
-  FieldRegistry,
-  FormProblemView,
-  FormRenderer,
-  FormRendererContext,
-  FormRendererHandle,
-  LabelResolver
-} from './form-types.js'
-import type { ArrayNode, CompiledSchema, ObjectNode } from './schema-compile.js'
-import { LIMITS, appendPointer, cloneJson, contentKey, readPointer } from './schema-values.js'
+import type { FieldRegistry, FormProblemView, FormRenderer, FormRendererContext, LabelResolver } from './form-types.js'
+import type { CompiledSchema, ObjectNode } from './schema-compile.js'
+import { cloneJson, contentKey } from './schema-values.js'
 
 export type FormValidation = { valid: true; value: unknown } | { valid: false }
 
@@ -160,6 +143,16 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
 
   readonly #prefix = `vqf${++instances}`
   readonly #widgets = new WidgetHost(() => this.requestUpdate())
+  readonly #custom = new RendererHost(this, () => this.#rendererFailed())
+  readonly #edit: FieldEdits = {
+    text: (field, text) => this.#setText(field, text),
+    checked: (field, checked) => this.#setChecked(field, checked),
+    mode: (field, mode) => this.#setMode(field, mode),
+    addRow: field => this.#addRow(field),
+    removeRow: (array, row) => this.#removeRow(array, row),
+    moveRow: (array, row, delta) => this.#moveRow(array, row, delta),
+    widget: (field, value, invalid) => this.#widgetEmit(field, value, invalid)
+  }
   #state: FormState = 'empty'
   #compiled: CompiledSchema | undefined
   #draft: DraftState | undefined
@@ -175,10 +168,6 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
   #raw = false
   #applied: { schemaKey: string; key: string; scope: readonly unknown[]; context: unknown } | undefined
   #appliedIssues: readonly FieldIssue[] | undefined
-  #custom:
-    | { renderer: FormRenderer; root: HTMLElement; handle: FormRendererHandle; key: string }
-    | undefined
-  #customFailed: string | undefined
   #pendingFocus: string[] | undefined
   #lastDirty = false
   #focusErrors = false
@@ -240,7 +229,13 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
   }
 
   protected override updated(): void {
-    this.#syncRenderer()
+    this.#custom.sync(
+      this.#renderer(),
+      this.input().identity ?? '',
+      this.#state === 'ready' || this.#state === 'raw',
+      !!this.context?.locale,
+      () => this.#rendererContext()
+    )
     this.#widgets.reconcile(this.renderRoot)
     if (this.#pendingFocus) {
       const selectors = this.#pendingFocus
@@ -255,7 +250,17 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     }
     if (this.#focusErrors) {
       this.#focusErrors = false
-      this.#focusFirstError()
+      const handle = this.#custom.handle
+      focusFirstError(
+        this.renderRoot,
+        this.#widgets,
+        handle?.focus
+          ? () => {
+              handle.focus?.()
+              return true
+            }
+          : undefined
+      )
     }
     this.#announceDirty()
   }
@@ -276,7 +281,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
   }
 
   #teardown(): void {
-    this.#disposeCustom()
+    this.#custom.dispose()
     this.#widgets.reset()
     this.#draft = undefined
     this.#compiled = undefined
@@ -290,7 +295,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     this.#serverProblems.clear()
     this.#extraProblems = []
     this.#blockedShown = false
-    this.#customFailed = undefined
+    this.#custom.clearFailure()
   }
 
   #resolve(): void {
@@ -380,7 +385,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
       case 'ready': {
         const draft = this.#draft as DraftState
         let extra = true
-        const handle = this.#custom?.handle
+        const handle = this.#custom.handle
         if (handle?.validate) {
           try {
             extra = handle.validate() !== false
@@ -405,7 +410,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
         return { valid: true, value: read.value }
       }
       case 'raw': {
-        const handle = this.#custom?.handle
+        const handle = this.#custom.handle
         let extra = this.#rawSet
         if (extra && handle?.validate) {
           try {
@@ -435,8 +440,8 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
   reset(): void {
     if (!this.#live()) return
     this.#widgets.reset()
-    this.#disposeCustom()
-    this.#customFailed = undefined
+    this.#custom.dispose()
+    this.#custom.clearFailure()
     this.#showErrors = false
     this.#snapshot = undefined
     this.#edited.clear()
@@ -586,38 +591,6 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
 
   // ---- application form renderer ----------------------------------------------------------------
 
-  #syncRenderer(): void {
-    const renderer = this.#renderer()
-    const key = this.input().identity ?? ''
-    if (!renderer || (this.#state !== 'ready' && this.#state !== 'raw') || this.#customFailed === key) {
-      this.#disposeCustom()
-      return
-    }
-    if (this.#custom && (this.#custom.renderer !== renderer || this.#custom.key !== key)) {
-      this.#disposeCustom()
-    }
-    const locale = this.context?.locale
-    if (!locale) return
-    if (!this.#custom) {
-      const root = document.createElement('div')
-      root.slot = 'renderer'
-      this.append(root)
-      try {
-        const handle = renderer.mount(root, this.#rendererContext())
-        this.#custom = { renderer, root, handle, key }
-      } catch {
-        root.remove()
-        this.#failRenderer(key)
-        return
-      }
-    }
-    try {
-      this.#custom.handle.render(this.#rendererContext())
-    } catch {
-      this.#failRenderer(key)
-    }
-  }
-
   #rendererContext(): FormRendererContext {
     const locale = (this.context as UiContext).locale
     const env = this.#env()
@@ -664,24 +637,10 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     return true
   }
 
-  #failRenderer(key: string): void {
-    this.#disposeCustom()
-    this.#customFailed = key
+  #rendererFailed(): void {
     this.emit('vertique-renderer-failed', this.rendererFailureDetail())
     if (this.#state === 'raw') this.#state = 'unsupported'
     this.requestUpdate()
-  }
-
-  #disposeCustom(): void {
-    const custom = this.#custom
-    if (!custom) return
-    this.#custom = undefined
-    try {
-      custom.handle.dispose()
-    } catch {
-      /* removed regardless */
-    }
-    custom.root.remove()
   }
 
   // ---- problems ---------------------------------------------------------------------------------
@@ -705,39 +664,6 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     return this.#showErrors ? read.problems : []
   }
 
-  #messagesFor(env: FormEnv, field: DraftField, problems: readonly DraftProblem[]): string[] {
-    const out: string[] = []
-    for (const problem of problems) {
-      if (problem.fieldId === field.id) out.push(describeProblem(env.messages, problem))
-    }
-    for (const problem of this.#serverProblems.get(field.id) ?? []) out.push(describeProblem(env.messages, problem))
-    return [...new Set(out)]
-  }
-
-  #focusFirstError(): void {
-    const wrapper = this.renderRoot.querySelector<HTMLElement>('[data-invalid="true"]')
-    if (wrapper) {
-      const id = Number(wrapper.getAttribute('data-field'))
-      if (Number.isSafeInteger(id) && this.#widgets.focus(id)) return
-      const control = wrapper.matches('input,select,textarea,button')
-        ? wrapper
-        : wrapper.querySelector<HTMLElement>('input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])')
-      if (control) {
-        control.focus()
-        return
-      }
-    }
-    if (this.#custom?.handle.focus) {
-      try {
-        this.#custom.handle.focus()
-        return
-      } catch {
-        /* fall through to the summary */
-      }
-    }
-    this.renderRoot.querySelector<HTMLElement>('#summary, #notice')?.focus()
-  }
-
   // ---- rendering --------------------------------------------------------------------------------
 
   protected override render(): TemplateResult | typeof nothing {
@@ -758,7 +684,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
       case 'unsupported':
         return this.#unsupported(env)
       case 'raw':
-        return html`<div class="form">${this.#summary(env, undefined)}<slot name="renderer"></slot></div>`
+        return html`<div class="form">${renderSummary(this.#summaryView(env, undefined))}<slot name="renderer"></slot></div>`
       default:
         return this.#ready(env)
     }
@@ -783,519 +709,44 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
     this.#widgets.begin()
     const read = this.#read(draft, env)
     const problems = this.#problemsOf(read)
-    const slotted = this.#custom !== undefined || (this.#renderer() !== undefined && this.#customFailed !== (this.input().identity ?? ''))
+    const slotted = this.#custom.mounted || (this.#renderer() !== undefined && !this.#custom.failedFor(this.input().identity ?? ''))
+    const view: FieldView = {
+      env,
+      read,
+      problems,
+      prefix: this.#prefix,
+      disabled: this.disabled,
+      widgets: this.#widgets,
+      serverProblems: this.#serverProblems,
+      edit: this.#edit
+    }
     return html`<div class="form" part="form">
-      ${this.#summary(env, read)}
+      ${renderSummary(this.#summaryView(env, read))}
       ${slotted
         ? html`<slot name="renderer"></slot>`
-        : this.#object(env, draft.root, '', read, problems, true)}
+        : renderObject(view, draft.root, '', true)}
     </div>`
   }
 
-  #summary(env: FormEnv, read: DraftRead | undefined): TemplateResult | typeof nothing {
-    const draft = this.#draft
-    const items: Array<{ id?: number; label?: string; message: string }> = []
-    let supplied = false
-    // A problem on a value the application supplies cannot be fixed here. A shown read-only field keeps its
-    // link; a hidden one has no control to link to, so its entry names the field in plain text.
-    const add = (id: number | undefined, pointer: string | undefined, message: string): void => {
-      const mode = pointer === undefined ? 'editable' : modeAt(env.modes, pointer)
-      if (mode !== 'editable') supplied = true
-      const field = id === undefined || pointer === undefined || !draft ? undefined : findField(draft, pointer)
-      const label = field && pointer !== undefined
-        ? fieldLabel(env, pointer, field.key, field.node, this.#rowNumber(draft as DraftState, pointer))
-        : undefined
-      if (id !== undefined && mode !== 'hidden' && mode !== 'excluded') {
-        items.push({ id, ...(label === undefined ? {} : { label }), message })
-      } else {
-        items.push({ message: label === undefined ? message : `${label}: ${message}` })
-      }
+  #summaryView(env: FormEnv, read: DraftRead | undefined): SummaryView {
+    return {
+      env,
+      prefix: this.#prefix,
+      draft: this.#draft,
+      read,
+      problems: read ? this.#problemsOf(read) : [],
+      serverProblems: this.#serverProblems,
+      extraProblems: this.#extraProblems,
+      blocked: this.#blockedShown,
+      rawEmpty: this.#state === 'raw' && this.#showErrors && !this.#rawSet,
+      goTo: (event, id) => this.#goTo(event, id)
     }
-    if (read) {
-      for (const problem of this.#problemsOf(read)) add(problem.fieldId, problem.pointer, describeProblem(env.messages, problem))
-      for (const [id, list] of this.#serverProblems) {
-        const pointer = draft ? fieldPointer(draft, id) : undefined
-        for (const problem of list) add(id, pointer, describeProblem(env.messages, problem))
-      }
-    }
-    for (const problem of this.#extraProblems) add(undefined, problem.pointer, describeProblem(env.messages, problem))
-    if (supplied) {
-      items.push({
-        message: this.t('forms.supplied', 'Some of these values are supplied by the application and cannot be changed here.')
-      })
-    }
-    if (this.#blockedShown) {
-      items.push({
-        message: this.t(
-          'forms.blocked',
-          'Some existing values cannot be edited here, so this form cannot be submitted.'
-        )
-      })
-    }
-    if (this.#state === 'raw' && this.#showErrors && !this.#rawSet) {
-      items.push({ message: this.t('forms.rawEmpty', 'Complete the form before continuing.') })
-    }
-    if (items.length === 0) return nothing
-    return html`<div class="summary" id="summary" role="alert" tabindex="-1" aria-labelledby="${this.#prefix}-summary-title">
-      <h3 id="${this.#prefix}-summary-title">
-        ${this.t('forms.summary', 'Check these values before continuing')}
-      </h3>
-      <ul>
-        ${items.map(
-          item => html`<li>
-            ${item.id === undefined
-              ? item.message
-              : html`<a href="#${this.#prefix}-${item.id}" @click=${(event: Event) => this.#goTo(event, item.id as number)}
-                  >${item.label === undefined ? '' : `${item.label}: `}${item.message}</a
-                >`}
-          </li>`
-        )}
-      </ul>
-    </div>`
-  }
-
-  #rowNumber(draft: DraftState, pointer: string): number | undefined {
-    const last = pointer.split('/').pop()
-    if (last !== undefined && /^\d+$/.test(last) && findField(draft, pointer)?.key === undefined) return Number(last) + 1
-    return undefined
   }
 
   #goTo(event: Event, id: number): void {
     event.preventDefault()
-    if (this.#widgets.focus(id)) return
-    const target = this.renderRoot.querySelector<HTMLElement>(`[data-field="${id}"]`)
-    const control = target?.matches('input,select,textarea,button')
-      ? target
-      : target?.querySelector<HTMLElement>('input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])')
-    ;(control ?? target)?.focus()
+    focusField(this.renderRoot, this.#widgets, id)
   }
-
-  #object(
-    env: FormEnv,
-    field: DraftField,
-    pointer: string,
-    read: DraftRead,
-    problems: readonly DraftProblem[],
-    root: boolean
-  ): TemplateResult {
-    const children = (field.children ?? [])
-      .map(child => ({ key: child.key as string, field: child }))
-      .filter(child => shown(env, appendPointer(pointer, child.key)))
-    const blocks = arrangeProperties(env, children, child => appendPointer(pointer, child.key))
-    return html`${blocks.map(
-      block => html`<fieldset class="plain">
-        ${block.group === undefined ? nothing : html`<legend>${block.group}</legend>`}
-        ${block.entries.map(entry => this.#field(env, entry.item.field, entry.pointer, read, problems, root ? 0 : 1))}
-      </fieldset>`
-    )}`
-  }
-
-  #field(
-    env: FormEnv,
-    field: DraftField,
-    pointer: string,
-    read: DraftRead,
-    problems: readonly DraftProblem[],
-    depth: number,
-    rowNumber?: number
-  ): TemplateResult | typeof nothing {
-    if (!shown(env, pointer)) return nothing
-    const editable = modeAt(env.modes, pointer) === 'editable'
-    const node = field.node
-    const base = `${this.#prefix}-${field.id}`
-    const label = fieldLabel(env, pointer, field.key, node, rowNumber)
-    const messages = this.#messagesFor(env, field, problems)
-    const invalid = messages.length > 0
-    const description = fieldDescription(env, pointer, node)
-    const hint = lookupHint(env.hints, pointer)
-    const help = this.#help(env, node, hint?.members.unit)
-    const modeId = `${base}-mode`
-    const options = this.#modeOptions(field)
-    const mode = writable(env.modes, pointer) && options.length > 1 ? this.#modeSelect(env, field, label, modeId, options) : nothing
-    const errors = html`<div class="field-error" id="${base}-err" ?hidden=${!invalid}>
-      ${messages.map(message => html`<p>${message}</p>`)}
-    </div>`
-    const descriptionBlock = html`<p class="help" id="${base}-desc" ?hidden=${description === undefined && help === undefined}>
-      ${[description, help].filter(part => part !== undefined).join(' ')}
-    </p>`
-
-    if (node.kind === 'object') {
-      return html`<fieldset class="group" data-field=${field.id} data-invalid=${invalid ? 'true' : 'false'} id=${base}>
-        <legend>${label}${this.#mark(field)}</legend>
-        ${descriptionBlock} ${mode}
-        ${field.mode === 'value'
-          ? this.#object(env, field, pointer, read, problems, false)
-          : editable
-            ? nothing
-            : html`<p class="muted">${this.#modeName(env, field.mode)}</p>`}
-        ${errors}
-      </fieldset>`
-    }
-    if (node.kind === 'array') {
-      return this.#array(env, field, pointer, read, problems, label, base, mode, descriptionBlock, errors, invalid, editable)
-    }
-    const widget = pickWidget(env, pointer, node)
-    const useWidget = widget !== undefined && !this.#widgets.failed(field.id) && field.mode === 'value'
-    const controlId = field.mode === 'value' || !editable ? `${base}-ctl` : modeId
-    let control: TemplateResult | typeof nothing = nothing
-    if (field.mode === 'value') {
-      if (useWidget && widget) {
-        const found = readPointer(read.value, pointer)
-        const state = buildFieldState(env, {
-          pointer,
-          label,
-          ...(description === undefined ? {} : { description }),
-          node,
-          required: field.required,
-          display: !editable,
-          value: found.found ? found.value : undefined,
-          disabled: this.disabled || !editable,
-          messages,
-          ids: { input: controlId, description: `${base}-desc`, error: `${base}-err` },
-          root: read.value
-        })
-        if (state) {
-          this.#widgets.request(field.id, {
-            widget: widget.widget,
-            state,
-            emit: (value, invalidEntry) => this.#widgetEmit(field, value, invalidEntry)
-          })
-          control = html`<div class="widget" data-vq-widget=${field.id}></div>`
-        }
-      }
-      if (control === nothing) {
-        control = editable
-          ? this.#scalarControl(env, field, pointer, controlId, base, invalid)
-          : this.#readonlyControl(env, field, pointer, controlId, base, invalid)
-      }
-    } else if (!editable) {
-      control = this.#readonlyControl(env, field, pointer, controlId, base, invalid)
-    }
-    return html`<div class="field" data-field=${field.id} data-invalid=${invalid ? 'true' : 'false'} id=${base}>
-      <label for=${controlId}>${label}${this.#mark(field)}</label>
-      ${descriptionBlock}
-      <div class="control">${mode} ${control}</div>
-      ${errors}
-    </div>`
-  }
-
-  #mark(field: DraftField): TemplateResult | typeof nothing {
-    return field.required ? html`<span class="required-mark" aria-hidden="true">*</span>` : nothing
-  }
-
-  #help(env: FormEnv, node: DraftField['node'], unit: unknown): string | undefined {
-    const parts: string[] = []
-    if (node.kind === 'number' || node.kind === 'integer') {
-      const min = node.minimum ?? node.exclusiveMinimum
-      const max = node.maximum ?? node.exclusiveMaximum
-      if (min !== undefined && max !== undefined) {
-        parts.push(env.t('forms.help.range', 'Allowed range: {min} to {max}.', { min: env.format(min), max: env.format(max) }))
-      } else if (min !== undefined) {
-        parts.push(env.t('forms.help.min', 'Minimum: {min}.', { min: env.format(min) }))
-      } else if (max !== undefined) {
-        parts.push(env.t('forms.help.max', 'Maximum: {max}.', { max: env.format(max) }))
-      }
-    } else if (node.kind === 'string') {
-      if (node.format === 'date-time') {
-        parts.push(env.t('forms.help.dateTime', 'Use year-month-day, T, then time with a zone, for example 2026-12-31T09:30:00Z.'))
-      } else if (node.maxLength !== undefined) {
-        parts.push(env.t('forms.help.maxLength', 'Up to {max} characters.', { max: node.maxLength }))
-      }
-    }
-    if (typeof unit === 'string' && unit.length > 0) parts.push(unit)
-    return parts.length > 0 ? parts.join(' ') : undefined
-  }
-
-  #modeOptions(field: DraftField): Mode[] {
-    const out: Mode[] = []
-    if (!field.required) out.push('absent')
-    if (field.node.kind !== 'unsupported' && field.node.nullable) out.push('null')
-    out.push('value')
-    return out
-  }
-
-  #modeName(env: FormEnv, mode: Mode): string {
-    switch (mode) {
-      case 'absent':
-        return env.t('forms.mode.absent', 'Not provided')
-      case 'null':
-        return env.t('forms.mode.null', 'No value (null)')
-      default:
-        return env.t('forms.mode.value', 'Enter a value')
-    }
-  }
-
-  #modeSelect(env: FormEnv, field: DraftField, label: string, id: string, options: Mode[]): TemplateResult {
-    const names: Record<Mode, string> = {
-      absent: this.#modeName(env, 'absent'),
-      null: this.#modeName(env, 'null'),
-      value: this.#modeName(env, 'value')
-    }
-    return html`<select
-      class="mode"
-      id=${id}
-      aria-label=${env.t('forms.mode.label', '{label}: how to provide this value', { label })}
-      ?disabled=${this.disabled}
-      @change=${(event: Event) => this.#setMode(field, (event.target as HTMLSelectElement).value as Mode)}
-    >
-      ${options.map(mode => html`<option value=${mode} ?selected=${field.mode === mode}>${names[mode]}</option>`)}
-    </select>`
-  }
-
-  #scalarControl(
-    env: FormEnv,
-    field: DraftField,
-    pointer: string,
-    id: string,
-    base: string,
-    invalid: boolean
-  ): TemplateResult {
-    const node = field.node
-    const common = {
-      describedby: `${base}-desc ${base}-err`,
-      invalid: invalid ? 'true' : 'false'
-    }
-    if (node.kind === 'unsupported') return html`<span class="muted">${this.t('forms.error.unsupported', 'This value cannot be edited here.')}</span>`
-    if (field.locked) {
-      return html`<span class="muted" id=${id} tabindex="0"
-        >${this.t('forms.locked', 'This existing value cannot be edited exactly here.')}</span
-      >`
-    }
-    if ('enumValues' in node && node.enumValues) {
-      const values = node.enumValues
-      return html`<select
-        id=${id}
-        aria-describedby=${common.describedby}
-        aria-invalid=${common.invalid}
-        aria-required=${field.required ? 'true' : 'false'}
-        ?disabled=${this.disabled}
-        @change=${(event: Event) => this.#setText(field, (event.target as HTMLSelectElement).value)}
-      >
-        <option value="" ?selected=${field.text === ''}>${this.t('forms.choose', 'Choose a value')}</option>
-        ${values.map(
-          (value, index) =>
-            html`<option value=${String(index)} ?selected=${field.text === String(index)}>${enumLabel(env, pointer, value)}</option>`
-        )}
-      </select>`
-    }
-    if (node.kind === 'boolean') {
-      return html`<input
-        type="checkbox"
-        id=${id}
-        aria-describedby=${common.describedby}
-        aria-invalid=${common.invalid}
-        .checked=${live(field.checked)}
-        ?disabled=${this.disabled}
-        @change=${(event: Event) => this.#setChecked(field, (event.target as HTMLInputElement).checked)}
-      />`
-    }
-    const numeric = node.kind === 'number' || node.kind === 'integer' || (node.kind === 'string' && node.format === 'decimal')
-    const hint = lookupHint(env.hints, pointer)
-    if (node.kind === 'string' && !numeric && (hint?.widget === 'textarea' || hint?.members.multiline === true)) {
-      return html`<textarea
-        id=${id}
-        aria-describedby=${common.describedby}
-        aria-invalid=${common.invalid}
-        aria-required=${field.required ? 'true' : 'false'}
-        .value=${live(field.text)}
-        ?disabled=${this.disabled}
-        @input=${(event: Event) => this.#setText(field, (event.target as HTMLTextAreaElement).value)}
-      ></textarea>`
-    }
-    const type = node.kind === 'string' && node.format === 'date' ? 'date' : 'text'
-    const placeholder =
-      hint?.placeholder ??
-      (node.kind === 'string' && node.format === 'date-time'
-        ? this.t('forms.placeholder.dateTime', '2026-12-31T09:30:00Z')
-        : undefined)
-    return html`<input
-      type=${type}
-      id=${id}
-      inputmode=${numeric ? (node.kind === 'integer' ? 'numeric' : 'decimal') : nothing}
-      autocomplete="off"
-      placeholder=${placeholder ?? nothing}
-      aria-describedby=${common.describedby}
-      aria-invalid=${common.invalid}
-      aria-required=${field.required ? 'true' : 'false'}
-      .value=${live(field.text)}
-      ?disabled=${this.disabled}
-      @input=${(event: Event) => this.#setText(field, (event.target as HTMLInputElement).value)}
-    />`
-  }
-
-  /**
-   * A value the application supplies, shown but not edited. A read-only text control keeps the value focusable
-   * and announced with its label, description and errors; a disabled control would not.
-   */
-  #readonlyControl(
-    env: FormEnv,
-    field: DraftField,
-    pointer: string,
-    id: string,
-    base: string,
-    invalid: boolean
-  ): TemplateResult {
-    const node = field.node
-    let text: string
-    if (field.mode !== 'value') text = this.#modeName(env, field.mode)
-    else if (node.kind === 'unsupported') text = this.t('forms.error.unsupported', 'This value cannot be edited here.')
-    else if (field.locked) text = this.t('forms.locked', 'This existing value cannot be edited exactly here.')
-    else if ('enumValues' in node && node.enumValues) {
-      const chosen = node.enumValues[Number(field.text)]
-      text = field.text === '' || chosen === undefined ? '' : enumLabel(env, pointer, chosen)
-    } else if (node.kind === 'boolean') text = field.checked ? env.t('forms.yes', 'Yes') : env.t('forms.no', 'No')
-    else text = field.text
-    const hint = lookupHint(env.hints, pointer)
-    const common = { describedby: `${base}-desc ${base}-err`, invalid: invalid ? 'true' : 'false' }
-    if (node.kind === 'string' && (hint?.widget === 'textarea' || hint?.members.multiline === true)) {
-      return html`<textarea
-        id=${id}
-        readonly
-        aria-readonly="true"
-        aria-describedby=${common.describedby}
-        aria-invalid=${common.invalid}
-        .value=${live(text)}
-      ></textarea>`
-    }
-    return html`<input
-      type="text"
-      id=${id}
-      readonly
-      aria-readonly="true"
-      autocomplete="off"
-      aria-describedby=${common.describedby}
-      aria-invalid=${common.invalid}
-      .value=${live(text)}
-    />`
-  }
-
-  #array(
-    env: FormEnv,
-    field: DraftField,
-    pointer: string,
-    read: DraftRead,
-    problems: readonly DraftProblem[],
-    label: string,
-    base: string,
-    mode: TemplateResult | typeof nothing,
-    description: TemplateResult,
-    errors: TemplateResult,
-    invalid: boolean,
-    editable: boolean
-  ): TemplateResult {
-    const node = field.node as ArrayNode
-    const rows = field.rows ?? []
-    const cap = Math.min(LIMITS.arrayItems, node.maxItems ?? LIMITS.arrayItems)
-    const full = rows.length >= cap
-    // Rows holding supplied values keep their place: adding, removing or moving one would change them.
-    const structural = writable(env.modes, pointer)
-    return html`<fieldset class="group" data-field=${field.id} data-invalid=${invalid ? 'true' : 'false'} id=${base}>
-      <legend>${label}${this.#mark(field)}</legend>
-      ${description} ${mode}
-      ${field.mode === 'value'
-        ? html`<ol class="rows" aria-label=${label}>
-              ${repeat(
-                rows,
-                row => row.id,
-                (row, index) => this.#row(env, field, row, index, pointer, read, problems, label, rows.length, structural)
-              )}
-            </ol>
-            ${rows.length === 0
-              ? html`<p class="muted">${this.t('forms.noItems', 'No items yet.')}</p>`
-              : nothing}
-            ${structural ? this.#rowAdd(field, label, full, cap) : nothing}`
-        : editable
-          ? nothing
-          : html`<p class="muted">${this.#modeName(env, field.mode)}</p>`}
-      ${errors}
-    </fieldset>`
-  }
-
-  #rowAdd(field: DraftField, label: string, full: boolean, cap: number): TemplateResult {
-    return html`<div>
-              <button
-                type="button"
-                data-add=${field.id}
-                ?disabled=${this.disabled || full}
-                @click=${() => this.#addRow(field)}
-              >
-                ${icon('plus')}
-                <span>${this.t('forms.row.add', 'Add {label}', { label })}</span>
-              </button>
-            </div>
-            ${full
-              ? html`<p class="help">
-                  ${this.t('forms.row.limit', 'At most {count} items can be entered here.', { count: cap })}
-                </p>`
-              : nothing}`
-  }
-
-  #row(
-    env: FormEnv,
-    array: DraftField,
-    row: DraftField,
-    index: number,
-    pointer: string,
-    read: DraftRead,
-    problems: readonly DraftProblem[],
-    arrayLabel: string,
-    count: number,
-    structural: boolean
-  ): TemplateResult | typeof nothing {
-    const rowPointer = appendPointer(pointer, index)
-    if (!shown(env, rowPointer)) return nothing
-    const number = index + 1
-    const name = this.t('forms.row.name', '{label} {number}', { label: arrayLabel, number })
-    return html`<li class="row-item" data-row=${row.id}>
-      ${structural ? this.#rowActions(array, row, index, name, count) : nothing}
-      ${row.node.kind === 'object'
-        ? html`<fieldset class="group">
-            <legend>${name}</legend>
-            ${this.#object(env, row, rowPointer, read, problems, false)}
-          </fieldset>`
-        : this.#field(env, row, rowPointer, read, problems, 1, number)}
-    </li>`
-  }
-
-  #rowActions(array: DraftField, row: DraftField, index: number, name: string, count: number): TemplateResult {
-    return html`<div class="row-actions" role="group" aria-label=${name}>
-        <button
-          type="button"
-          class="quiet"
-          data-move="-1"
-          ?disabled=${this.disabled || index === 0}
-          aria-label=${this.t('forms.row.up', 'Move {name} up', { name })}
-          @click=${() => this.#moveRow(array, row, -1)}
-        >
-          ${icon('chevron-up')}
-        </button>
-        <button
-          type="button"
-          class="quiet"
-          data-move="1"
-          ?disabled=${this.disabled || index === count - 1}
-          aria-label=${this.t('forms.row.down', 'Move {name} down', { name })}
-          @click=${() => this.#moveRow(array, row, 1)}
-        >
-          ${icon('chevron-down')}
-        </button>
-        <button
-          type="button"
-          class="quiet"
-          ?disabled=${this.disabled}
-          aria-label=${this.t('forms.row.remove', 'Remove {name}', { name })}
-          @click=${() => this.#removeRow(array, row)}
-        >
-          ${icon('trash-2')}
-        </button>
-      </div>`
-  }
-}
-
-/** Whether a field is rendered at all: hidden and excluded values are supplied by the application. */
-function shown(env: FormEnv, pointer: string): boolean {
-  const mode = modeAt(env.modes, pointer)
-  return mode === 'editable' || mode === 'readonly'
 }
 
 function sameScope(a: readonly unknown[], b: readonly unknown[]): boolean {
