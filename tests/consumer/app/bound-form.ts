@@ -22,7 +22,7 @@ const ItemLabel = createFormElement<LabelInputs>({
     }),
     rendererFailureDetail: () => ({ item: host.item?.id }),
   }),
-  message: (key, english) => ({ key, english: key === 'forms.summary' ? 'Check the label' : english }),
+  message: descriptor => (descriptor.id === 'forms.summary' ? { ...descriptor, defaultMessage: 'Check the label' } : undefined),
 })
 
 export function open(context: UiContext) {

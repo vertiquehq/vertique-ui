@@ -6,10 +6,14 @@ import { build } from 'vite'
 import ts from 'typescript'
 import { writeElements } from './elements.mjs'
 import { frameworkExports, writeFrameworkEntries } from './frameworks.mjs'
+import { collectMessages, extractCatalogue, precompileMessages } from './messages.mjs'
 
 const foundation = '@vertique/'
 const assetRoot = pack => join(pack.dir, 'dist-java/META-INF/vertique-ui', pack.slug)
 const litImport = id => id === 'lit' || id.startsWith('lit/')
+// The message formatter is shared the same way: one runtime file in the core pack.
+const formatterImport = id => id === '@formatjs/intl'
+const sharedImport = id => litImport(id) || formatterImport(id)
 const subpath = entry => entry === 'index' ? '.' : './' + entry
 // Development tools are never runtime dependencies of a pack.
 const tools = ['ui-build', 'ui-testing']
@@ -18,6 +22,7 @@ const tools = ['ui-build', 'ui-testing']
 // sibling asset packs. Bind each Lit entry once, including lazy directive modules.
 // The foundation owns the shared runtime files.
 const runtime = new Map([
+  ['runtime-formatjs-intl', '@formatjs/intl'],
   ['runtime-lit', 'lit'],
   ['runtime-lit-async-directive', 'lit/async-directive.js'],
   ...['class-map', 'if-defined', 'live', 'repeat'].map(name =>
@@ -46,6 +51,7 @@ async function library(dir, entry, outDir, external, plugins = []) {
 
 export async function buildPackages({ root, packages, version, elements = {}, names = [], themeCss }) {
   const core = packages.get('ui-core')
+  const runtimeFile = new Map([...runtime].map(([file, id]) => [id, file]))
   const config = ts.readConfigFile(join(root, 'tsconfig.json'), ts.sys.readFile).config
   for (const slug of Object.keys(elements)) if (!packages.has(slug)) throw new Error('Elements for unknown package ' + slug)
   if (themeCss !== undefined && !packages.has('ui-design')) throw new Error('Theme CSS needs the ui-design package')
@@ -140,10 +146,10 @@ export async function buildPackages({ root, packages, version, elements = {}, na
           throw new Error('Unpublished package entry: ' + id)
         }
         path = '../' + slug + '/' + entry + '.js'
-      } else if (litImport(id)) {
-        const runtimeFile = 'runtime-' + id.replace(/\.js$/, '').replaceAll('/', '-')
-        if (runtime.get(runtimeFile) !== id) throw new Error('Declare the shared runtime entry for ' + id)
-        path = prefix + runtimeFile + '.js'
+      } else if (sharedImport(id)) {
+        const file = runtimeFile.get(id)
+        if (file === undefined) throw new Error('Declare the shared runtime entry for ' + id)
+        path = prefix + file + '.js'
       } else {
         throw new Error('Unlinked external module: ' + id)
       }
@@ -152,12 +158,21 @@ export async function buildPackages({ root, packages, version, elements = {}, na
     return source
   }
 
+  // The English source catalogue of a package's built-in messages, extracted from its descriptors.
+  async function writeCatalogue(pack, dist) {
+    const { problems } = collectMessages(pack.dir)
+    if (problems.length) throw new Error(pack.slug + ': invalid messages\n - ' + problems.join('\n - '))
+    const catalogue = extractCatalogue(pack.dir)
+    if (Object.keys(catalogue).length) await writeFile(join(dist, 'messages.en.json'), JSON.stringify(catalogue, null, 2) + '\n')
+  }
+
   async function buildPackage(pack) {
     const { dir, entries, slug, pkg } = pack
     const dist = join(dir, 'dist')
     const target = assetRoot(pack)
     await Promise.all([dist, target].map(path => rm(path, { force: true, recursive: true })))
-    await library(dir, entries, dist, id => litImport(id) || id.startsWith(foundation))
+    await library(dir, entries, dist, id => sharedImport(id) || id.startsWith(foundation), [precompileMessages()])
+    await writeCatalogue(pack, dist)
     const program = declarations(pack)
     if (pack.npmOnly) return
     await mkdir(target, { recursive: true })

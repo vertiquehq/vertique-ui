@@ -20,6 +20,7 @@ import {
 import type { WidgetHost } from './form-widget-host.js'
 import type { ArrayNode } from './schema-compile.js'
 import { LIMITS, appendPointer, readPointer } from './schema-values.js'
+import { formsMessages } from './messages.js'
 
 /** The edits field rendering may ask the form for. */
 export interface FieldEdits {
@@ -162,17 +163,17 @@ function helpText(env: FormEnv, node: DraftField['node'], unit: unknown): string
     const min = node.minimum ?? node.exclusiveMinimum
     const max = node.maximum ?? node.exclusiveMaximum
     if (min !== undefined && max !== undefined) {
-      parts.push(env.t('forms.help.range', 'Allowed range: {min} to {max}.', { min: env.format(min), max: env.format(max) }))
+      parts.push(env.formatMessage(formsMessages.helpRange, { min: env.format(min), max: env.format(max) }))
     } else if (min !== undefined) {
-      parts.push(env.t('forms.help.min', 'Minimum: {min}.', { min: env.format(min) }))
+      parts.push(env.formatMessage(formsMessages.helpMin, { min: env.format(min) }))
     } else if (max !== undefined) {
-      parts.push(env.t('forms.help.max', 'Maximum: {max}.', { max: env.format(max) }))
+      parts.push(env.formatMessage(formsMessages.helpMax, { max: env.format(max) }))
     }
   } else if (node.kind === 'string') {
     if (node.format === 'date-time') {
-      parts.push(env.t('forms.help.dateTime', 'Use year-month-day, T, then time with a zone, for example 2026-12-31T09:30:00Z.'))
+      parts.push(env.formatMessage(formsMessages.helpDateTime))
     } else if (node.maxLength !== undefined) {
-      parts.push(env.t('forms.help.maxLength', 'Up to {max} characters.', { max: node.maxLength }))
+      parts.push(env.formatMessage(formsMessages.helpMaxLength, { max: node.maxLength }))
     }
   }
   if (typeof unit === 'string' && unit.length > 0) parts.push(unit)
@@ -190,11 +191,11 @@ function modeOptions(field: DraftField): Mode[] {
 function modeName(env: FormEnv, mode: Mode): string {
   switch (mode) {
     case 'absent':
-      return env.t('forms.mode.absent', 'Not provided')
+      return env.formatMessage(formsMessages.modeAbsent)
     case 'null':
-      return env.t('forms.mode.null', 'No value (null)')
+      return env.formatMessage(formsMessages.modeNull)
     default:
-      return env.t('forms.mode.value', 'Enter a value')
+      return env.formatMessage(formsMessages.modeValue)
   }
 }
 
@@ -208,7 +209,7 @@ function modeSelect(view: FieldView, field: DraftField, label: string, id: strin
   return html`<select
     class="mode"
     id=${id}
-    aria-label=${env.t('forms.mode.label', '{label}: how to provide this value', { label })}
+    aria-label=${env.formatMessage(formsMessages.modeLabel, { label })}
     ?disabled=${view.disabled}
     @change=${(event: Event) => view.edit.mode(field, (event.target as HTMLSelectElement).value as Mode)}
   >
@@ -230,10 +231,10 @@ function scalarControl(
     describedby: `${base}-desc ${base}-err`,
     invalid: invalid ? 'true' : 'false'
   }
-  if (node.kind === 'unsupported') return html`<span class="muted">${env.t('forms.error.unsupported', 'This value cannot be edited here.')}</span>`
+  if (node.kind === 'unsupported') return html`<span class="muted">${env.formatMessage(formsMessages.errorUnsupported)}</span>`
   if (field.locked) {
     return html`<span class="muted" id=${id} tabindex="0"
-      >${env.t('forms.locked', 'This existing value cannot be edited exactly here.')}</span
+      >${env.formatMessage(formsMessages.locked)}</span
     >`
   }
   if ('enumValues' in node && node.enumValues) {
@@ -246,7 +247,7 @@ function scalarControl(
       ?disabled=${view.disabled}
       @change=${(event: Event) => edit.text(field, (event.target as HTMLSelectElement).value)}
     >
-      <option value="" ?selected=${field.text === ''}>${env.t('forms.choose', 'Choose a value')}</option>
+      <option value="" ?selected=${field.text === ''}>${env.formatMessage(formsMessages.choose)}</option>
       ${values.map(
         (value, index) =>
           html`<option value=${String(index)} ?selected=${field.text === String(index)}>${enumLabel(env, pointer, value)}</option>`
@@ -281,7 +282,7 @@ function scalarControl(
   const placeholder =
     hint?.placeholder ??
     (node.kind === 'string' && node.format === 'date-time'
-      ? env.t('forms.placeholder.dateTime', '2026-12-31T09:30:00Z')
+      ? env.formatMessage(formsMessages.placeholderDateTime)
       : undefined)
   return html`<input
     type=${type}
@@ -314,12 +315,12 @@ function readonlyControl(
   const node = field.node
   let text: string
   if (field.mode !== 'value') text = modeName(env, field.mode)
-  else if (node.kind === 'unsupported') text = env.t('forms.error.unsupported', 'This value cannot be edited here.')
-  else if (field.locked) text = env.t('forms.locked', 'This existing value cannot be edited exactly here.')
+  else if (node.kind === 'unsupported') text = env.formatMessage(formsMessages.errorUnsupported)
+  else if (field.locked) text = env.formatMessage(formsMessages.locked)
   else if ('enumValues' in node && node.enumValues) {
     const chosen = node.enumValues[Number(field.text)]
     text = field.text === '' || chosen === undefined ? '' : enumLabel(env, pointer, chosen)
-  } else if (node.kind === 'boolean') text = field.checked ? env.t('forms.yes', 'Yes') : env.t('forms.no', 'No')
+  } else if (node.kind === 'boolean') text = field.checked ? env.formatMessage(formsMessages.yes) : env.formatMessage(formsMessages.no)
   else text = field.text
   const hint = lookupHint(env.hints, pointer)
   const common = { describedby: `${base}-desc ${base}-err`, invalid: invalid ? 'true' : 'false' }
@@ -376,7 +377,7 @@ function renderArray(
             )}
           </ol>
           ${rows.length === 0
-            ? html`<p class="muted">${env.t('forms.noItems', 'No items yet.')}</p>`
+            ? html`<p class="muted">${env.formatMessage(formsMessages.noItems)}</p>`
             : nothing}
           ${structural ? rowAdd(view, field, label, full, cap) : nothing}`
       : editable
@@ -396,12 +397,12 @@ function rowAdd(view: FieldView, field: DraftField, label: string, full: boolean
               @click=${() => view.edit.addRow(field)}
             >
               ${icon('plus')}
-              <span>${env.t('forms.row.add', 'Add {label}', { label })}</span>
+              <span>${env.formatMessage(formsMessages.rowAdd, { label })}</span>
             </button>
           </div>
           ${full
             ? html`<p class="help">
-                ${env.t('forms.row.limit', 'At most {count} items can be entered here.', { count: cap })}
+                ${env.formatMessage(formsMessages.rowLimit, { count: cap })}
               </p>`
             : nothing}`
 }
@@ -420,7 +421,7 @@ function renderRow(
   const rowPointer = appendPointer(pointer, index)
   if (!shown(env, rowPointer)) return nothing
   const number = index + 1
-  const name = env.t('forms.row.name', '{label} {number}', { label: arrayLabel, number })
+  const name = env.formatMessage(formsMessages.rowName, { label: arrayLabel, number })
   return html`<li class="row-item" data-row=${row.id}>
     ${structural ? rowActions(view, array, row, index, name, count) : nothing}
     ${row.node.kind === 'object'
@@ -440,7 +441,7 @@ function rowActions(view: FieldView, array: DraftField, row: DraftField, index: 
         class="quiet"
         data-move="-1"
         ?disabled=${view.disabled || index === 0}
-        aria-label=${env.t('forms.row.up', 'Move {name} up', { name })}
+        aria-label=${env.formatMessage(formsMessages.rowUp, { name })}
         @click=${() => edit.moveRow(array, row, -1)}
       >
         ${icon('chevron-up')}
@@ -450,7 +451,7 @@ function rowActions(view: FieldView, array: DraftField, row: DraftField, index: 
         class="quiet"
         data-move="1"
         ?disabled=${view.disabled || index === count - 1}
-        aria-label=${env.t('forms.row.down', 'Move {name} down', { name })}
+        aria-label=${env.formatMessage(formsMessages.rowDown, { name })}
         @click=${() => edit.moveRow(array, row, 1)}
       >
         ${icon('chevron-down')}
@@ -459,7 +460,7 @@ function rowActions(view: FieldView, array: DraftField, row: DraftField, index: 
         type="button"
         class="quiet"
         ?disabled=${view.disabled}
-        aria-label=${env.t('forms.row.remove', 'Remove {name}', { name })}
+        aria-label=${env.formatMessage(formsMessages.rowRemove, { name })}
         @click=${() => edit.removeRow(array, row)}
       >
         ${icon('trash-2')}

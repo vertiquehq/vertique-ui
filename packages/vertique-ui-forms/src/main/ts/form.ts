@@ -1,7 +1,7 @@
 // <vertique-form>: a generated, validated input form for a JSON Schema. The parent owns submission; this
 // element only edits a draft, validates it and returns the exact value.
 
-import { defineElement, type UiContext } from '@vertique/ui-core'
+import { defineElement, type MessageDescriptor, type MessageValues, type UiContext } from '@vertique/ui-core'
 import type { FieldIssue } from '@vertique/ui-core/transport'
 import { withUiContext, confirmAction, sharedStyles } from '@vertique/ui-components'
 import { LitElement, html, nothing, type PropertyDeclarations, type TemplateResult } from 'lit'
@@ -35,6 +35,7 @@ import { WidgetHost } from './form-widget-host.js'
 import type { FieldRegistry, FormProblemView, FormRenderer, FormRendererContext, LabelResolver } from './form-types.js'
 import type { CompiledSchema, ObjectNode } from './schema-compile.js'
 import { cloneJson, contentKey } from './schema-values.js'
+import { formsMessages } from './messages.js'
 
 export type FormValidation = { valid: true; value: unknown } | { valid: false }
 
@@ -510,13 +511,10 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
   async confirmDiscard(): Promise<boolean> {
     if (!this.dirty) return true
     return confirmAction(this, {
-      title: this.t('forms.discard.title', 'Discard what you entered?'),
-      description: this.t(
-        'forms.discard.description',
-        'Changing this permanently discards the values you have entered.'
-      ),
-      confirm: this.t('forms.discard.confirm', 'Discard'),
-      cancel: this.t('forms.discard.cancel', 'Keep editing'),
+      title: this.formatMessage(formsMessages.discardTitle),
+      description: this.formatMessage(formsMessages.discardDescription),
+      confirm: this.formatMessage(formsMessages.discardConfirm),
+      cancel: this.formatMessage(formsMessages.discardCancel),
       danger: true
     })
   }
@@ -700,7 +698,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
 
   #env(): FormEnv {
     const input = this.input()
-    return createEnv((key, english, args) => this.t(key, english, args), this.context, {
+    return createEnv((descriptor, values) => this.formatMessage(descriptor, values), this.context, {
       hints: input.hints,
       fieldModes: input.fieldModes,
       fields: input.fields,
@@ -726,13 +724,10 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
       case 'empty':
         return nothing
       case 'void':
-        return html`<p class="muted">${this.t('forms.noInput', 'This needs no further input.')}</p>`
+        return html`<p class="muted">${this.formatMessage(formsMessages.noInput)}</p>`
       case 'unknown':
         return html`<div class="notice" id="notice" role="status" tabindex="-1">
-          ${this.t(
-            'forms.unknown',
-            'The input for this is not described, so it cannot be completed here.'
-          )}
+          ${this.formatMessage(formsMessages.unknown)}
         </div>`
       case 'unsupported':
         return this.#unsupported(env)
@@ -745,13 +740,10 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
 
   #unsupported(env: FormEnv): TemplateResult {
     const reasons = (this.#compiled?.problems ?? []).slice(0, 5)
-    const unique = [...new Set(reasons.map(problem => describeReason(env.t, problem.reason)))]
+    const unique = [...new Set(reasons.map(problem => describeReason(env.formatMessage, problem.reason)))]
     return html`<div class="notice" id="notice" role="status" tabindex="-1">
       <p>
-        ${this.t(
-          'forms.unsupported',
-          'This input cannot be generated safely, so it cannot be completed here.'
-        )}
+        ${this.formatMessage(formsMessages.unsupported)}
       </p>
       ${unique.length > 0 ? html`<ul class="reasons">${unique.map(text => html`<li>${text}</li>`)}</ul>` : nothing}
     </div>`
@@ -817,7 +809,11 @@ export interface FormDefinition<Extra extends object> {
   readonly properties: readonly (keyof Extra & string)[]
   /** Called once per instance. Read current property values inside input(), not during construction. */
   bind(host: Readonly<FormElement & Partial<Extra>>): FormBinding
-  message?(key: string, english: string): { key: string; english: string }
+  /**
+   * Replaces one built-in message of this form, for example to reword a summary heading. Return the descriptor to use,
+   * or nothing to keep the built-in one. A descriptor with the same id still takes a translation from the catalogues.
+   */
+  message?(descriptor: MessageDescriptor): MessageDescriptor | undefined
 }
 
 // Renderer state initialized on instances is invisible to prototype checks.
@@ -847,9 +843,8 @@ export function createFormElement<Extra extends object>(
       return this.#binding.input()
     }
 
-    protected override t(key: string, english: string, args?: Record<string, string | number>): string {
-      const message = definition.message?.(key, english)
-      return super.t(message?.key ?? key, message?.english ?? english, args)
+    protected override formatMessage(descriptor: MessageDescriptor, values?: MessageValues): string {
+      return super.formatMessage(definition.message?.(descriptor) ?? descriptor, values)
     }
 
     protected override rendererFailureDetail(): unknown {

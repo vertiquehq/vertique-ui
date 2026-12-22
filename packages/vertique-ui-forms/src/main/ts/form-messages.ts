@@ -1,9 +1,9 @@
 // Translates typed field problems into localized prose. The message is chosen by the problem type and
 // checked arguments only. Server `detail`, exception text and arbitrary strings never reach the page.
 
+import type { FormatMessage } from '@vertique/ui-core'
 import type { UnsupportedReason } from './schema-compile.js'
-
-export type Translate = (key: string, english: string, args?: Record<string, string | number>) => string
+import { formsMessages } from './messages.js'
 
 export interface MessageProblem {
   readonly type?: string
@@ -11,7 +11,7 @@ export interface MessageProblem {
 }
 
 export interface MessageEnv {
-  readonly t: Translate
+  readonly formatMessage: FormatMessage
   /** Formats a number for display. Strings (exact decimals) are shown unchanged. */
   readonly format: (value: number) => string
 }
@@ -30,153 +30,147 @@ const EXPECTED = new Set(['string', 'number', 'integer', 'boolean', 'object', 'a
 const FORMATS = new Set(['date', 'date-time', 'decimal', 'email', 'uri', 'uuid'])
 
 export function describeProblem(env: MessageEnv, problem: MessageProblem): string {
-  const { t } = env
+  const { formatMessage } = env
   const args = problem.args ?? {}
   switch (problem.type) {
     case 'required':
-      return t('forms.error.required', 'This value is required.')
+      return formatMessage(formsMessages.errorRequired)
     case 'minimum':
     case 'maximum': {
       const value = shown(env, args.value)
       const inclusive = args.inclusive === true ? true : args.inclusive === false ? false : undefined
       if (value === undefined || inclusive === undefined) {
-        return t('forms.error.range', 'This value is outside the allowed range.')
+        return formatMessage(formsMessages.errorRange)
       }
       if (problem.type === 'minimum') {
         return inclusive
-          ? t('forms.error.minimum.inclusive', 'Enter {value} or more.', { value })
-          : t('forms.error.minimum.exclusive', 'Enter a value greater than {value}.', { value })
+          ? formatMessage(formsMessages.errorMinimumInclusive, { value })
+          : formatMessage(formsMessages.errorMinimumExclusive, { value })
       }
       return inclusive
-        ? t('forms.error.maximum.inclusive', 'Enter {value} or less.', { value })
-        : t('forms.error.maximum.exclusive', 'Enter a value less than {value}.', { value })
+        ? formatMessage(formsMessages.errorMaximumInclusive, { value })
+        : formatMessage(formsMessages.errorMaximumExclusive, { value })
     }
     case 'minLength': {
       const value = count(args.value)
       return value === undefined
-        ? t('forms.error.length', 'The text length is not allowed.')
-        : t('forms.error.minLength', 'Use at least {value} characters.', { value })
+        ? formatMessage(formsMessages.errorLength)
+        : formatMessage(formsMessages.errorMinLength, { value })
     }
     case 'maxLength': {
       const value = count(args.value)
       return value === undefined
-        ? t('forms.error.length', 'The text length is not allowed.')
-        : t('forms.error.maxLength', 'Use at most {value} characters.', { value })
+        ? formatMessage(formsMessages.errorLength)
+        : formatMessage(formsMessages.errorMaxLength, { value })
     }
     case 'minItems': {
       const value = count(args.value)
       return value === undefined
-        ? t('forms.error.items', 'The number of items is not allowed.')
-        : t('forms.error.minItems', 'Add at least {value} items.', { value })
+        ? formatMessage(formsMessages.errorItems)
+        : formatMessage(formsMessages.errorMinItems, { value })
     }
     case 'maxItems': {
       const value = count(args.value)
       return value === undefined
-        ? t('forms.error.items', 'The number of items is not allowed.')
-        : t('forms.error.maxItems', 'Use at most {value} items.', { value })
+        ? formatMessage(formsMessages.errorItems)
+        : formatMessage(formsMessages.errorMaxItems, { value })
     }
     case 'uniqueItems':
-      return t('forms.error.uniqueItems', 'Each item must be different.')
+      return formatMessage(formsMessages.errorUniqueItems)
     case 'pattern':
-      return t('forms.error.pattern', 'The value does not match the required form.')
+      return formatMessage(formsMessages.errorPattern)
     case 'format': {
       const format = typeof args.format === 'string' && FORMATS.has(args.format) ? args.format : undefined
       switch (format) {
         case 'date':
-          return t('forms.error.format.date', 'Enter a date as year-month-day, for example 2026-12-31.')
+          return formatMessage(formsMessages.errorFormatDate)
         case 'date-time':
-          return t(
-            'forms.error.format.dateTime',
-            'Enter a date and time with a zone, for example 2026-12-31T09:30:00Z.'
-          )
+          return formatMessage(formsMessages.errorFormatDateTime)
         case 'decimal':
-          return t('forms.error.format.decimal', 'Enter a decimal number.')
+          return formatMessage(formsMessages.errorFormatDecimal)
         case 'email':
-          return t('forms.error.format.email', 'Enter a valid email address.')
+          return formatMessage(formsMessages.errorFormatEmail)
         case 'uri':
-          return t('forms.error.format.uri', 'Enter a valid web address.')
+          return formatMessage(formsMessages.errorFormatUri)
         case 'uuid':
-          return t('forms.error.format.uuid', 'Enter a valid identifier.')
+          return formatMessage(formsMessages.errorFormatUuid)
         default:
-          return t('forms.error.format', 'The value is not in the expected format.')
+          return formatMessage(formsMessages.errorFormat)
       }
     }
     case 'enum':
-      return t('forms.error.enum', 'Choose one of the listed values.')
+      return formatMessage(formsMessages.errorEnum)
     case 'type': {
       const expected = typeof args.expected === 'string' && EXPECTED.has(args.expected) ? args.expected : undefined
       switch (expected) {
         case 'string':
-          return t('forms.error.type.string', 'Enter text.')
+          return formatMessage(formsMessages.errorTypeString)
         case 'number':
-          return t('forms.error.type.number', 'Enter a number.')
+          return formatMessage(formsMessages.errorTypeNumber)
         case 'integer':
-          return t('forms.error.type.integer', 'Enter a whole number.')
+          return formatMessage(formsMessages.errorTypeInteger)
         case 'boolean':
-          return t('forms.error.type.boolean', 'Choose true or false.')
+          return formatMessage(formsMessages.errorTypeBoolean)
         case 'array':
-          return t('forms.error.type.array', 'Provide a list of values.')
+          return formatMessage(formsMessages.errorTypeArray)
         case 'object':
-          return t('forms.error.type.object', 'Provide an object.')
+          return formatMessage(formsMessages.errorTypeObject)
         default:
-          return t('forms.error.invalid', 'This value is not valid.')
+          return formatMessage(formsMessages.errorInvalid)
       }
     }
     case 'notANumber':
-      return t('forms.error.notANumber', 'Enter digits with at most one decimal separator.')
+      return formatMessage(formsMessages.errorNotANumber)
     case 'ambiguousNumber':
-      return t(
-        'forms.error.ambiguousNumber',
-        'Use the decimal separator of the current language and no thousands separators.'
-      )
+      return formatMessage(formsMessages.errorAmbiguousNumber)
     case 'notInteger':
-      return t('forms.error.notInteger', 'Enter a whole number without decimals.')
+      return formatMessage(formsMessages.errorNotInteger)
     case 'unsafeNumber':
-      return t('forms.error.unsafeNumber', 'This number is too large or too precise to enter exactly here.')
+      return formatMessage(formsMessages.errorUnsafeNumber)
     case 'unsupported':
-      return t('forms.error.unsupported', 'This value cannot be edited here.')
+      return formatMessage(formsMessages.errorUnsupported)
     default:
-      return t('forms.error.invalid', 'This value is not valid.')
+      return formatMessage(formsMessages.errorInvalid)
   }
 }
 
-export function describeReason(t: Translate, reason: UnsupportedReason): string {
+export function describeReason(formatMessage: FormatMessage, reason: UnsupportedReason): string {
   switch (reason) {
     case 'tooLarge':
-      return t('forms.unsupported.tooLarge', 'The description of this input is too large to show safely.')
+      return formatMessage(formsMessages.unsupportedTooLarge)
     case 'dialect':
-      return t('forms.unsupported.dialect', 'The description of this input uses an unsupported schema version.')
+      return formatMessage(formsMessages.unsupportedDialect)
     case 'root':
-      return t('forms.unsupported.root', 'This input is not described as a set of named values.')
+      return formatMessage(formsMessages.unsupportedRoot)
     case 'remoteRef':
-      return t('forms.unsupported.remoteRef', 'The description refers to an external document, which is never loaded.')
+      return formatMessage(formsMessages.unsupportedRemoteRef)
     case 'unresolvedRef':
-      return t('forms.unsupported.unresolvedRef', 'The description refers to a definition that does not exist.')
+      return formatMessage(formsMessages.unsupportedUnresolvedRef)
     case 'cycle':
-      return t('forms.unsupported.cycle', 'The description repeats itself without end.')
+      return formatMessage(formsMessages.unsupportedCycle)
     case 'refHops':
-      return t('forms.unsupported.refHops', 'The description chains too many references.')
+      return formatMessage(formsMessages.unsupportedRefHops)
     case 'union':
-      return t('forms.unsupported.union', 'A value can take several different shapes, which cannot be edited generically.')
+      return formatMessage(formsMessages.unsupportedUnion)
     case 'keyword':
-      return t('forms.unsupported.keyword', 'The description uses a rule that cannot be edited generically.')
+      return formatMessage(formsMessages.unsupportedKeyword)
     case 'type':
-      return t('forms.unsupported.type', 'A value has no usable type.')
+      return formatMessage(formsMessages.unsupportedType)
     case 'freeform':
-      return t('forms.unsupported.freeform', 'A value is a free-form object, which cannot be edited generically.')
+      return formatMessage(formsMessages.unsupportedFreeform)
     case 'depth':
-      return t('forms.unsupported.depth', 'The input is nested too deeply.')
+      return formatMessage(formsMessages.unsupportedDepth)
     case 'conflict':
-      return t('forms.unsupported.conflict', 'The rules for a value contradict each other.')
+      return formatMessage(formsMessages.unsupportedConflict)
     case 'numeric':
-      return t('forms.unsupported.numeric', 'A numeric rule cannot be represented exactly.')
+      return formatMessage(formsMessages.unsupportedNumeric)
     case 'falseSchema':
-      return t('forms.unsupported.falseSchema', 'A value is declared as never allowed.')
+      return formatMessage(formsMessages.unsupportedFalseSchema)
     case 'pattern':
-      return t('forms.unsupported.pattern', 'A pattern rule cannot be checked safely here.')
+      return formatMessage(formsMessages.unsupportedPattern)
     case 'enum':
-      return t('forms.unsupported.enum', 'A list of allowed values cannot be used.')
+      return formatMessage(formsMessages.unsupportedEnum)
     case 'limit':
-      return t('forms.unsupported.limit', 'The input has more fields than can be shown safely.')
+      return formatMessage(formsMessages.unsupportedLimit)
   }
 }

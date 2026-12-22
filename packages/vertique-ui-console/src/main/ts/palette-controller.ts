@@ -1,18 +1,19 @@
 // The search palette: its open state, query, active entry, keyboard handling and dialog.
 
 import { html, nothing, type LitElement, type TemplateResult } from 'lit'
-import type { ViewDescriptor } from '@vertique/ui-core'
+import type { FormatMessage, ViewDescriptor } from '@vertique/ui-core'
 import { icon } from '@vertique/ui-components'
 import type { FocusReturn } from './focus-return.js'
 import type { Params } from './routing.js'
 import { visibleSavedViews } from './saved-views.js'
 import { buildEntries, moveIndex, permittedCommands, rankEntries, type SearchEntry } from './search.js'
 import type { ConsoleCommand, ConsoleSavedView } from './types.js'
+import { consoleMessages } from './messages.js'
 
 /** What the palette reads from the console and the actions it may ask for. */
 export interface PaletteEnv {
   readonly focusReturn: FocusReturn
-  t(key: string, english: string, args?: Record<string, string | number>): string
+  formatMessage: FormatMessage
   live(): boolean
   permitted(): readonly ViewDescriptor[]
   permittedIds(): ReadonlySet<string>
@@ -88,7 +89,7 @@ export class PaletteController {
     const openable = env.permittedIds()
     return rankEntries(
       buildEntries({
-        t: (key, english, args) => env.t(key, english, args),
+        formatMessage: (descriptor, values) => env.formatMessage(descriptor, values),
         destinations: env.permitted(),
         saved: visibleSavedViews(env.saved(), openable),
         commands: permittedCommands(env.commands(), openable, (action) => env.can(action)),
@@ -112,7 +113,7 @@ export class PaletteController {
       try {
         await action.run()
       } catch {
-        env.say(env.t('console.command.failed', "That command couldn't be completed."))
+        env.say(env.formatMessage(consoleMessages.commandFailed))
       }
     }
   }
@@ -135,36 +136,36 @@ export class PaletteController {
 
   render(): TemplateResult | typeof nothing {
     if (!this.#open) return nothing
-    const t = (key: string, english: string, args?: Record<string, string | number>): string => this.#env.t(key, english, args)
+    const formatMessage: FormatMessage = (descriptor, values) => this.#env.formatMessage(descriptor, values)
     const entries = this.#entries()
     const activeId = entries[this.#active] ? `opt-${this.#active}` : undefined
     const kinds: Record<SearchEntry['kind'], string> = {
-      destination: t('console.kind.destination', 'Destination'),
-      saved: t('console.kind.saved', 'Saved view'),
-      command: t('console.kind.command', 'Command'),
-      action: t('console.kind.action', 'Action')
+      destination: formatMessage(consoleMessages.kindDestination),
+      saved: formatMessage(consoleMessages.kindSaved),
+      command: formatMessage(consoleMessages.kindCommand),
+      action: formatMessage(consoleMessages.kindAction)
     }
     return html`<dialog class="palette" aria-labelledby="palette-title" @cancel=${() => { this.#setOpen(false); this.#env.focusReturn.restore() }} @click=${(event: MouseEvent) => { if (event.target === event.currentTarget) this.close(true) }}>
-      <h2 id="palette-title" class="vh">${t('console.search.title', 'Search')}</h2>
+      <h2 id="palette-title" class="vh">${formatMessage(consoleMessages.searchTitle)}</h2>
       <div class="palette-field">
         ${icon('search')}
         <input type="text" role="combobox" autocomplete="off" spellcheck="false" aria-expanded=${entries.length > 0 ? 'true' : 'false'} aria-controls=${entries.length > 0 ? 'palette-list' : nothing} aria-autocomplete="list"
-          aria-activedescendant=${activeId ?? nothing} aria-label=${t('console.search.label', 'Search destinations and commands')}
-          placeholder=${t('console.search.placeholder', 'Type to search')} .value=${this.#query}
+          aria-activedescendant=${activeId ?? nothing} aria-label=${formatMessage(consoleMessages.searchLabel)}
+          placeholder=${formatMessage(consoleMessages.searchPlaceholder)} .value=${this.#query}
           @input=${(event: InputEvent) => { this.#setQuery((event.target as HTMLInputElement).value); this.#setActive(0) }}
           @keydown=${(event: KeyboardEvent) => this.#onKey(event, entries)} />
         <kbd>Esc</kbd>
       </div>
       ${entries.length === 0
-        ? html`<p class="no-results">${t('console.search.none', 'Nothing matches.')}</p>`
-        : html`<ul class="results" id="palette-list" role="listbox" aria-label=${t('console.search.results', 'Results')}>
+        ? html`<p class="no-results">${formatMessage(consoleMessages.searchNone)}</p>`
+        : html`<ul class="results" id="palette-list" role="listbox" aria-label=${formatMessage(consoleMessages.searchResults)}>
             ${entries.map((entry, index) => html`<li id=${`opt-${index}`} role="option" aria-selected=${index === this.#active ? 'true' : 'false'}
               @mouseenter=${() => { this.#setActive(index) }} @click=${() => void this.#run(entry)}>
               <span class="opt-main">${entry.label}${entry.description ? html`<span class="opt-desc">${entry.description}</span>` : nothing}</span>
               <span class="opt-kind">${kinds[entry.kind]}</span></li>`)}
           </ul>`}
-      <p class="vh" role="status">${t('console.search.count', '{count} results', { count: entries.length })}</p>
-      <div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> ${t('console.search.move', 'to move')}</span><span><kbd>Enter</kbd> ${t('console.search.open.hint', 'to open')}</span></div>
+      <p class="vh" role="status">${formatMessage(consoleMessages.searchCount, { count: entries.length })}</p>
+      <div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> ${formatMessage(consoleMessages.searchMove)}</span><span><kbd>Enter</kbd> ${formatMessage(consoleMessages.searchOpenHint)}</span></div>
     </dialog>`
   }
 }

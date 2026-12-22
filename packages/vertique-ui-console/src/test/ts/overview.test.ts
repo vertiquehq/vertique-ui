@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { describeFigure, figureText, freshness, visibleCards } from '../../main/ts/overview.js'
-import type { Translate } from '../../main/ts/search.js'
+import { createLocaleContext } from '@vertique/ui-core'
 
-const t: Translate = (_key, english, args) => english.replace(/\{(\w+)\}/g, (_m, name: string) => String(args?.[name] ?? `{${name}}`))
+const { formatMessage } = createLocaleContext({ languages: ['en'] })
 const text = (card: Parameters<typeof describeFigure>[0]): string => {
-  const { value, basis } = figureText(describeFigure(card), t, (n) => String(n))
+  const { value, basis } = figureText(describeFigure(card), formatMessage, (n) => String(n))
   return `${value} ${basis}`
 }
 

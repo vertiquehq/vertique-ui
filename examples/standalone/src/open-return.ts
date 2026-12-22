@@ -12,6 +12,7 @@ import { registerForm } from '@vertique/ui-forms'
 import type { FormElement } from '@vertique/ui-forms'
 import { SHOP } from './shop.js'
 import type { NewReturn, ReturnRecord } from './shop.js'
+import { shopMessages } from './messages.js'
 
 /** What a return needs. The server enforces the same rules again; the form only saves a round trip. */
 export const RETURN_SCHEMA = {
@@ -80,14 +81,14 @@ class OpenReturn extends withUiContext(LitElement, host => host.requestUpdate())
       if (result.kind === 'applied') {
         this.issues = undefined
         form.reset()
-        this.notice = this.t('shop.new.done', 'Return {id} opened.', { id: result.data.id })
+        this.notice = this.formatMessage(shopMessages.newDone, { id: result.data.id })
       } else if (result.kind === 'refused' && result.problem.errors !== undefined) {
         // The server's field problems go back onto the form, next to the fields they belong to.
         this.issues = result.problem.errors
       } else if (result.kind === 'refused') {
-        this.notice = this.t('shop.new.refused', 'The shop did not accept this return.')
+        this.notice = this.formatMessage(shopMessages.newRefused)
       } else {
-        this.notice = this.t('shop.new.unknown', 'The outcome is unknown. Check the Returns list before trying again.')
+        this.notice = this.formatMessage(shopMessages.newUnknown)
       }
     } finally {
       context.end('return:new')
@@ -98,7 +99,7 @@ class OpenReturn extends withUiContext(LitElement, host => host.requestUpdate())
   protected override render(): unknown {
     return html`
       <section class="view">
-        <header class="view-head"><div><h2>${this.t('shop.new.title', 'Open a return')}</h2></div></header>
+        <header class="view-head"><div><h2>${this.formatMessage(shopMessages.newTitle)}</h2></div></header>
         <div role="status" aria-live="polite" class="muted">${this.notice}</div>
         <div>
           <vertique-form
@@ -111,11 +112,11 @@ class OpenReturn extends withUiContext(LitElement, host => host.requestUpdate())
           ></vertique-form>
           <div class="actions">
             <button type="button" class="primary" ?disabled=${this.sending} @click=${() => void this.#submit()} aria-busy=${this.sending ? 'true' : 'false'}>
-              ${this.sending ? this.t('shop.new.sending', 'Sending…') : this.t('shop.new.submit', 'Open return')}
+              ${this.sending ? this.formatMessage(shopMessages.newSending) : this.formatMessage(shopMessages.newSubmit)}
             </button>
           </div>
         </div>
-        ${this.can(SHOP.approve) ? nothing : html`<p class="muted">${this.t('shop.new.hint', 'A manager approves returns after you open them.')}</p>`}
+        ${this.can(SHOP.approve) ? nothing : html`<p class="muted">${this.formatMessage(shopMessages.newHint)}</p>`}
       </section>`
   }
 }

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { expect } from 'storybook/test'
 import { registerConsole } from '@vertique/ui-console'
-import { defineElement, defineView } from '@vertique/ui-core'
+import { defineElement, defineMessages, defineView } from '@vertique/ui-core'
 import type { UiContext, ViewDescriptor } from '@vertique/ui-core'
 import { sharedStyles, withUiContext } from '@vertique/ui-components'
 import { returnsView } from '../../examples/standalone/src/returns.js'
@@ -20,6 +20,12 @@ const meta = {
 } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
+
+const helloMessages = defineMessages({
+  title: { id: 'hello.title', defaultMessage: 'Hello, shop', description: 'Heading of the example view' },
+  body: { id: 'hello.body', defaultMessage: 'This view needs no action. It was registered beside the others.', description: 'Explanation under the heading of the example view' },
+  can: { id: 'hello.can', defaultMessage: 'Can approve returns: {answer}', description: 'Shows whether the user may approve returns. {answer} is "yes" or "no".' }
+})
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag)
@@ -51,12 +57,12 @@ class HelloShop extends withUiContext(HTMLElement) {
     const view = node('section', 'view')
     const head = node('header', 'view-head')
     const title = node('div')
-    title.append(node('h2', undefined, this.t('hello.title', 'Hello, shop')))
+    title.append(node('h2', undefined, this.formatMessage(helloMessages.title)))
     head.append(title)
     view.append(
       head,
-      node('p', undefined, this.t('hello.body', 'This view needs no action. It was registered beside the others.')),
-      node('p', 'muted', this.t('hello.can', 'Can approve returns: {answer}', { answer: this.can('shop.returns.approve') ? 'yes' : 'no' }))
+      node('p', undefined, this.formatMessage(helloMessages.body)),
+      node('p', 'muted', this.formatMessage(helloMessages.can, { answer: this.can('shop.returns.approve') ? 'yes' : 'no' }))
     )
     this.#shadow.replaceChildren(view)
   }

@@ -27,6 +27,7 @@ import {
   reportedFilterValues
 } from './table-state.js'
 import type { KeyedRow, SortDirection, TableColumn, TableFilter, TableRow, TableSort } from './table-state.js'
+import { tableMessages } from './messages.js'
 
 export const TABLE_TAG = 'vertique-table'
 
@@ -296,11 +297,11 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
     if (this.#filters.length === 0) {
       return nothing
     }
-    return html`<form class="filters" role="search" aria-label=${this.t('table.filters.label', 'Filter {table}', { table: this.caption })} @submit=${(event: Event) => this.#apply(event)}>
+    return html`<form class="filters" role="search" aria-label=${this.formatMessage(tableMessages.filtersLabel, { table: this.caption })} @submit=${(event: Event) => this.#apply(event)}>
       ${this.#filters.map((filter) => this.#filterField(filter))}
       <div class="actions">
-        <button type="submit" class="primary">${icon('search')}${this.t('table.filters.apply', 'Apply filters')}</button>
-        <button type="button" @click=${() => this.#clear()}>${this.t('table.filters.clear', 'Clear filters')}</button>
+        <button type="submit" class="primary">${icon('search')}${this.formatMessage(tableMessages.filtersApply)}</button>
+        <button type="button" @click=${() => this.#clear()}>${this.formatMessage(tableMessages.filtersClear)}</button>
       </div>
     </form>`
   }
@@ -311,7 +312,7 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
     if (filterKind(filter) === 'select') {
       return html`<div class="field"><label for=${id}>${filter.label}</label>
         <select id=${id} .value=${value} @change=${(event: Event) => this.#edit(filter.id, (event.target as HTMLSelectElement).value)}>
-          <option value="" ?selected=${value === ''}>${this.t('table.filters.any', 'Any')}</option>
+          <option value="" ?selected=${value === ''}>${this.formatMessage(tableMessages.filtersAny)}</option>
           ${(filter.options ?? []).map((option) => html`<option value=${option.value} ?selected=${option.value === value}>${option.label}</option>`)}
         </select></div>`
     }
@@ -325,9 +326,9 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
       return nothing
     }
     return html`<details class="columns" ?open=${this.#columnsOpen} @toggle=${(event: Event) => { this.#columnsOpen = (event.target as HTMLDetailsElement).open }}>
-      <summary>${this.t('table.columns.summary', 'Columns')}</summary>
+      <summary>${this.formatMessage(tableMessages.columnsSummary)}</summary>
       <fieldset>
-        <legend class="sr-only">${this.t('table.columns.legend', 'Columns shown in the table')}</legend>
+        <legend class="sr-only">${this.formatMessage(tableMessages.columnsLegend)}</legend>
         ${choices.map((column) => html`<label><input type="checkbox" .checked=${this.#model.isShown(column.id)} @change=${(event: Event) => this.#toggleColumn(column.id, (event.target as HTMLInputElement).checked)}>${column.label}</label>`)}
       </fieldset>
     </details>`
@@ -338,14 +339,14 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
       return html``
     }
     return html`
-      <div class="table-wrap scroll" tabindex="0" role="region" aria-label=${this.t('table.region', '{table}, scrollable', { table: this.caption })} aria-busy=${this.busy ? 'true' : 'false'}>
+      <div class="table-wrap scroll" tabindex="0" role="region" aria-label=${this.formatMessage(tableMessages.region, { table: this.caption })} aria-busy=${this.busy ? 'true' : 'false'}>
         <table>
           <caption class="sr-only">${this.caption}</caption>
           <thead><tr>${shown.map((column) => this.#heading(column))}</tr></thead>
           <tbody>${repeat(rows, (row) => row.id, (row) => this.#row(row.item, shown))}</tbody>
         </table>
       </div>
-      ${rows.length === 0 && !this.busy ? html`<p class="empty">${this.t('table.empty', 'There is nothing to show.')}</p>` : nothing}`
+      ${rows.length === 0 && !this.busy ? html`<p class="empty">${this.formatMessage(tableMessages.empty)}</p>` : nothing}`
   }
 
   #heading(column: TableColumn): TemplateResult {
@@ -382,11 +383,11 @@ class VertiqueTable extends withUiContext(LitElement, host => host.requestUpdate
     }
     const previous = this.hasPrevious && !this.busy
     const next = this.hasNext && !this.busy
-    return html`<nav class="toolbar pager" aria-label=${this.t('table.pager.label', 'Pages of {table}', { table: this.caption })}>
-      <span class="muted" role="status">${this.t('table.pager.count', '{count} rows shown', { count })}</span>
+    return html`<nav class="toolbar pager" aria-label=${this.formatMessage(tableMessages.pagerLabel, { table: this.caption })}>
+      <span class="muted" role="status">${this.formatMessage(tableMessages.pagerCount, { count })}</span>
       <span class="actions">
-        <button type="button" aria-disabled=${previous ? 'false' : 'true'} @click=${() => this.#page('previous')}>${icon('chevron-left')}${this.t('table.pager.previous', 'Previous')}</button>
-        <button type="button" aria-disabled=${next ? 'false' : 'true'} @click=${() => this.#page('next')}>${this.t('table.pager.next', 'Next')}${icon('chevron-right')}</button>
+        <button type="button" aria-disabled=${previous ? 'false' : 'true'} @click=${() => this.#page('previous')}>${icon('chevron-left')}${this.formatMessage(tableMessages.pagerPrevious)}</button>
+        <button type="button" aria-disabled=${next ? 'false' : 'true'} @click=${() => this.#page('next')}>${this.formatMessage(tableMessages.pagerNext)}${icon('chevron-right')}</button>
       </span>
     </nav>`
   }

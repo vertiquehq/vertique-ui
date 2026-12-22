@@ -1,5 +1,6 @@
 import type { ConsoleOverviewCard } from './types.js'
-import type { Translate } from './search.js'
+import type { FormatMessage } from '@vertique/ui-core'
+import { consoleMessages } from './messages.js'
 
 /** Cards the caller may see. Malformed, duplicate, forbidden or orphaned cards are dropped. */
 export function visibleCards(
@@ -45,20 +46,20 @@ export function describeFigure(card: ConsoleOverviewCard): Figure {
 }
 
 /** Number and wording of a figure. The number is formatted by the caller's locale. */
-export function figureText(figure: Figure, t: Translate, format: (n: number) => string): { value: string; basis: string } {
+export function figureText(figure: Figure, formatMessage: FormatMessage, format: (n: number) => string): { value: string; basis: string } {
   switch (figure.kind) {
     case 'loading':
-      return { value: '…', basis: t('console.figure.loading', 'Loading') }
+      return { value: '…', basis: formatMessage(consoleMessages.figureLoading) }
     case 'unavailable':
-      return { value: '–', basis: t('console.figure.unavailable', 'Count unavailable') }
+      return { value: '–', basis: formatMessage(consoleMessages.figureUnavailable) }
     case 'total':
-      return { value: format(figure.count), basis: t('console.figure.total', 'total') }
+      return { value: format(figure.count), basis: formatMessage(consoleMessages.figureTotal) }
     case 'loaded':
       return {
         value: format(figure.count),
         basis: figure.more
-          ? t('console.figure.loadedMore', 'loaded, more available')
-          : t('console.figure.loaded', 'loaded')
+          ? formatMessage(consoleMessages.figureLoadedMore)
+          : formatMessage(consoleMessages.figureLoaded)
       }
   }
 }

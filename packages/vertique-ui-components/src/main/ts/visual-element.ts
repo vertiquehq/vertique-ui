@@ -1,14 +1,12 @@
-import type { UiContext } from '@vertique/ui-core';
+import { createLocaleContext } from '@vertique/ui-core';
+import type { LocaleContext, MessageDescriptor, MessageValues, UiContext } from '@vertique/ui-core';
 import { VisualSession, type SessionTicket } from './visual-session.js';
 
-/** Fill `{name}` placeholders from args; a missing argument leaves its placeholder visible. */
-export function fillArguments(text: string, args?: Readonly<Record<string, string | number>>): string {
-  if (!args) {
-    return text;
-  }
-  return text.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
-    Object.hasOwn(args, name) ? String(args[name]) : placeholder,
-  );
+// An element that has no live context still shows its English text. The formatter holds no settings.
+let standalone: LocaleContext | undefined;
+function standaloneEnglish(): LocaleContext {
+  standalone ??= createLocaleContext({ languages: ['en'] });
+  return standalone;
 }
 
 type ElementBase = new (...args: any[]) => HTMLElement & {
@@ -25,7 +23,7 @@ export declare class ContextElement extends HTMLElement {
   protected onLocaleChanged(): void;
   protected onInvalidated(key: string, reason?: 'revoked'): void;
   protected onDisconnect(): void;
-  protected t(key: string, english: string, args?: Record<string, string | number>): string;
+  protected formatMessage(descriptor: MessageDescriptor, values?: MessageValues): string;
   protected can(action: string): boolean;
   protected date(value?: string | number | Date | null): string;
   protected emit(name: string, detail: unknown): void;
@@ -113,9 +111,9 @@ export function withUiContext(
     /** The element left the page. Release anything the view holds; the context is already being released. */
     protected onDisconnect(): void {}
 
-    protected t(key: string, english: string, args?: Record<string, string | number>): string {
+    protected formatMessage(descriptor: MessageDescriptor, values?: MessageValues): string {
       const locale = this.#session.live ? this.#session.context?.locale : undefined;
-      return locale ? locale.t(key, english, args) : fillArguments(english, args);
+      return (locale ?? standaloneEnglish()).formatMessage(descriptor, values);
     }
 
     protected can(action: string): boolean {

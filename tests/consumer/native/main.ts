@@ -1,6 +1,10 @@
-import { createUiContext, type UiContext } from '@vertique/ui-core'
+import { createUiContext, defineMessages, type UiContext } from '@vertique/ui-core'
 import { confirmAction, withUiContext, sharedStyles, icon } from '@vertique/ui-components'
 import { iconNames } from '@vertique/ui-design'
+
+const messages = defineMessages({
+  title: { id: 'items.title', defaultMessage: 'Items', description: 'Label of the inventory badge' }
+})
 
 class InventoryCount extends withUiContext(HTMLElement) {
   readonly #root = this.attachShadow({ mode: 'open' })
@@ -16,7 +20,7 @@ class InventoryCount extends withUiContext(HTMLElement) {
   private draw() {
     const status = document.createElement('span')
     status.className = 'badge'
-    status.textContent = this.can('items.read') ? this.t('items.title', 'Items') : 'Unavailable'
+    status.textContent = this.can('items.read') ? this.formatMessage(messages.title) : 'Unavailable'
     const mark = icon('arrow-right')
     if (mark && iconNames.includes('arrow-right')) status.prepend(mark)
     this.#root.replaceChildren(status)

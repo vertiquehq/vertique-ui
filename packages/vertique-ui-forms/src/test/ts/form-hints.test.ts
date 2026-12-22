@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createLocaleContext } from '@vertique/ui-core'
 import { humanize, localizedText, lookupHint, readHints } from '../../main/ts/form-hints.js'
 import { describeProblem, describeReason, type MessageEnv } from '../../main/ts/form-messages.js'
 import { arrangeProperties, createEnv, dependencyValues, enumLabel, fieldLabel, pickWidget, type FormSource } from '../../main/ts/form-model.js'
@@ -6,7 +7,7 @@ import type { FieldRegistry } from '../../main/ts/form-types.js'
 import { compileSchema, type ObjectNode } from '../../main/ts/schema-compile.js'
 
 const env: MessageEnv = {
-  t: (key, english, args) => english.replace(/\{(\w+)\}/g, (_, name) => String(args?.[name] ?? `{${name}}`)),
+  formatMessage: createLocaleContext({ languages: ['en'] }).formatMessage,
   format: value => `#${value}`
 }
 
@@ -98,7 +99,7 @@ describe('describeProblem', () => {
   })
   it('has a message for every unsupported reason', () => {
     for (const reason of ['tooLarge', 'dialect', 'root', 'remoteRef', 'unresolvedRef', 'cycle', 'refHops', 'union', 'keyword', 'type', 'freeform', 'depth', 'conflict', 'numeric', 'falseSchema', 'pattern', 'enum', 'limit'] as const) {
-      expect(describeReason(env.t, reason).length, reason).toBeGreaterThan(10)
+      expect(describeReason(env.formatMessage, reason).length, reason).toBeGreaterThan(10)
     }
   })
 })
@@ -113,13 +114,13 @@ describe('labels, ordering and widgets', () => {
       notes: { type: 'string' }
     }
   }).root as ObjectNode
-  const t: MessageEnv['t'] = env.t
+  const formatMessage: MessageEnv['formatMessage'] = env.formatMessage
   const hints = {
     '/applicant': { label: 'Requested by', order: 2 },
     '/amount': { label: { fi: 'Summa', en: 'Total' }, widget: 'money', currencyPath: '/currency', order: 1, group: 'Money' },
     '/currency': { group: 'Money' }
   }
-  const make = (source: FormSource = {}) => createEnv(t, undefined, { hints, ...source })
+  const make = (source: FormSource = {}) => createEnv(formatMessage, undefined, { hints, ...source })
 
   it('prefers hint, then schema title, then a humanized key', () => {
     const e = make()
@@ -131,14 +132,14 @@ describe('labels, ordering and widgets', () => {
     expect(fieldLabel(e, '/lines/0', undefined, node('notes'), 3)).toBe('Item 3')
   })
   it('lets the host business label win', () => {
-    const e = createEnv(t, { locale: { language: 'fi', number: (v: number) => String(v) } } as never, { hints, labels: q => (q.pointer === '/notes' ? 'Huomiot' : undefined) })
+    const e = createEnv(formatMessage, { locale: { language: 'fi', number: (v: number) => String(v) } } as never, { hints, labels: q => (q.pointer === '/notes' ? 'Huomiot' : undefined) })
     expect(fieldLabel(e, '/notes', 'notes', schema.properties[3].node)).toBe('Huomiot')
     expect(fieldLabel(e, '/applicant', 'applicant', schema.properties[0].node)).toBe('Requested by')
   })
   it('survives a throwing or oversized host label', () => {
-    const throwing = createEnv(t, { locale: { language: 'en', number: String } } as never, { hints, labels: () => { throw new Error('x') } })
+    const throwing = createEnv(formatMessage, { locale: { language: 'en', number: String } } as never, { hints, labels: () => { throw new Error('x') } })
     expect(fieldLabel(throwing, '/notes', 'notes', schema.properties[3].node)).toBe('Notes')
-    const long = createEnv(t, { locale: { language: 'en', number: String } } as never, { hints, labels: () => 'x'.repeat(1000) })
+    const long = createEnv(formatMessage, { locale: { language: 'en', number: String } } as never, { hints, labels: () => 'x'.repeat(1000) })
     expect(fieldLabel(long, '/notes', 'notes', schema.properties[3].node).length).toBe(200)
   })
   it('orders by hint order, keeps others after, and groups with ungrouped first', () => {
@@ -149,7 +150,7 @@ describe('labels, ordering and widgets', () => {
     ].map(([g, k]) => [g, k]))
   })
   it('never creates a field for a hint on an unknown path', () => {
-    const e = createEnv(t, undefined, { hints: { '/ghost': { label: 'Ghost' } } })
+    const e = createEnv(formatMessage, undefined, { hints: { '/ghost': { label: 'Ghost' } } })
     const blocks = arrangeProperties(e, schema.properties, p => `/${p.key}`)
     expect(blocks.flatMap(b => b.entries.map(x => x.item.key))).not.toContain('ghost')
   })
@@ -158,7 +159,7 @@ describe('labels, ordering and widgets', () => {
     const fields = fieldRegistryLike({ money: registered })
     const e = make({ fields })
     expect(pickWidget(e, '/amount', schema.properties[1].node)?.name).toBe('money')
-    const wrongType = createEnv(t, undefined, { hints: { '/applicant': { widget: 'money' } }, fields })
+    const wrongType = createEnv(formatMessage, undefined, { hints: { '/applicant': { widget: 'money' } }, fields })
     expect(pickWidget(wrongType, '/applicant', schema.properties[0].node)).toBeUndefined()
     expect(pickWidget(make(), '/amount', schema.properties[1].node)).toBeUndefined()
   })

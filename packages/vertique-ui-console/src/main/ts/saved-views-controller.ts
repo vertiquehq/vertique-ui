@@ -1,18 +1,20 @@
 // Saved views: loading from the store, saving and removing, and the dialog that names a new one.
 
 import { html, nothing, type LitElement, type TemplateResult } from 'lit'
+import type { FormatMessage } from '@vertique/ui-core'
 import { confirmAction } from '@vertique/ui-components'
 import type { FocusReturn } from './focus-return.js'
 import type { Params } from './routing.js'
 import { createSavedView, createSessionSavedViewStore, sanitizeSavedViews } from './saved-views.js'
 import type { ConsoleSavedView, ConsoleSavedViewStore } from './types.js'
+import { consoleMessages } from './messages.js'
 
 export type SavedState = 'loading' | 'ready' | 'unavailable'
 
 /** What saved views read from the console and the actions they may ask for. */
 export interface SavedViewsEnv {
   readonly focusReturn: FocusReturn
-  t(key: string, english: string, args?: Record<string, string | number>): string
+  formatMessage: FormatMessage
   live(): boolean
   /** The store the host supplied, if any. */
   store(): ConsoleSavedViewStore | undefined
@@ -118,43 +120,43 @@ export class SavedViewsController {
     try {
       await this.#effectiveStore().save(result.view, abort.signal)
     } catch {
-      this.#setError(env.t('console.save.failed', "Couldn't save this view. Try again."))
+      this.#setError(env.formatMessage(consoleMessages.saveFailed))
       input.focus()
       return
     }
     this.#setItems([...this.#items, result.view])
     this.#setError('')
     this.closeDialog()
-    env.say(env.t('console.save.done', 'Saved view {name}', { name: result.view.label }))
+    env.say(env.formatMessage(consoleMessages.saveDone, { name: result.view.label }))
   }
 
   #errorText(reason: string): string {
-    const t = this.#env.t.bind(this.#env)
+    const formatMessage = this.#env.formatMessage.bind(this.#env)
     switch (reason) {
-      case 'empty': return t('console.save.empty', 'Enter a name.')
-      case 'tooLong': return t('console.save.tooLong', 'Use 60 characters or fewer.')
-      case 'duplicate': return t('console.save.duplicate', 'A saved view with this name already exists.')
-      case 'full': return t('console.save.full', 'Remove a saved view before adding another.')
-      default: return t('console.save.failed', "Couldn't save this view. Try again.")
+      case 'empty': return formatMessage(consoleMessages.saveEmpty)
+      case 'tooLong': return formatMessage(consoleMessages.saveTooLong)
+      case 'duplicate': return formatMessage(consoleMessages.saveDuplicate)
+      case 'full': return formatMessage(consoleMessages.saveFull)
+      default: return formatMessage(consoleMessages.saveFailed)
     }
   }
 
   async remove(saved: ConsoleSavedView): Promise<void> {
     const env = this.#env
     const confirmed = await confirmAction(this.#host, {
-      title: env.t('console.remove.title', 'Remove saved view?'),
-      description: env.t('console.remove.description', 'Removes "{name}" from your saved views. The destination itself is not affected.', { name: saved.label }),
-      confirm: env.t('console.remove.confirm', 'Remove'),
-      cancel: env.t('console.cancel', 'Cancel'),
+      title: env.formatMessage(consoleMessages.removeTitle),
+      description: env.formatMessage(consoleMessages.removeDescription, { name: saved.label }),
+      confirm: env.formatMessage(consoleMessages.removeConfirm),
+      cancel: env.formatMessage(consoleMessages.cancel),
       danger: true
     })
     if (!confirmed) return
     try {
       await this.#effectiveStore().remove(saved.id, (this.#abort ?? new AbortController()).signal)
       this.#setItems(this.#items.filter((item) => item.id !== saved.id))
-      env.say(env.t('console.remove.done', 'Removed saved view'))
+      env.say(env.formatMessage(consoleMessages.removeDone))
     } catch {
-      env.say(env.t('console.remove.failed', "Couldn't remove the saved view."))
+      env.say(env.formatMessage(consoleMessages.removeFailed))
     }
   }
 
@@ -178,18 +180,18 @@ export class SavedViewsController {
   }
 
   renderDialog(): TemplateResult {
-    const t = (key: string, english: string, args?: Record<string, string | number>): string => this.#env.t(key, english, args)
+    const formatMessage: FormatMessage = (descriptor, values) => this.#env.formatMessage(descriptor, values)
     const error = this.#error
     return html`<dialog class="save-dialog" aria-labelledby="save-title" @cancel=${() => this.#env.focusReturn.restore()}>
       <form @submit=${(event: SubmitEvent) => { event.preventDefault(); void this.#submit(event.currentTarget as HTMLFormElement) }}>
-        <h2 id="save-title">${t('console.save.title', 'Save this view')}</h2>
-        <p>${t('console.save.body', 'Saves the destination and its filters. It never saves data, cursors or credentials.')}</p>
-        <label for="save-name">${t('console.save.name', 'Name')}</label>
+        <h2 id="save-title">${formatMessage(consoleMessages.saveTitle)}</h2>
+        <p>${formatMessage(consoleMessages.saveBody)}</p>
+        <label for="save-name">${formatMessage(consoleMessages.saveName)}</label>
         <input id="save-name" name="name" type="text" maxlength="60" autocomplete="off" aria-invalid=${error ? 'true' : 'false'} aria-describedby=${error ? 'save-error' : nothing} />
         ${error ? html`<span id="save-error" class="field-error" role="alert">${error}</span>` : nothing}
         <div class="row-actions">
-          <button class="primary" type="submit">${t('console.save.confirm', 'Save')}</button>
-          <button class="quiet" type="button" @click=${() => this.closeDialog()}>${t('console.cancel', 'Cancel')}</button>
+          <button class="primary" type="submit">${formatMessage(consoleMessages.saveConfirm)}</button>
+          <button class="quiet" type="button" @click=${() => this.closeDialog()}>${formatMessage(consoleMessages.cancel)}</button>
         </div>
       </form>
     </dialog>`

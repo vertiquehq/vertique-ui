@@ -1,12 +1,13 @@
 // The navigation rail: brand, destinations, saved views and the signed-in user, plus the drawer Tab trap.
 
 import { html, nothing, svg, type TemplateResult } from 'lit'
-import type { ViewDescriptor } from '@vertique/ui-core'
+import type { FormatMessage, ViewDescriptor } from '@vertique/ui-core'
 import { icon } from '@vertique/ui-components'
 import { paramsEqual, sanitizeParams, type Params } from './routing.js'
 import { visibleSavedViews } from './saved-views.js'
 import type { ConsoleSavedView } from './types.js'
 import { OVERVIEW_ID, groupViews, initials } from './views.js'
+import { consoleMessages } from './messages.js'
 
 const NO_PARAMS: Params = Object.freeze({})
 
@@ -19,7 +20,7 @@ const mark = svg`<svg class="mark" viewBox="0 0 96 126" aria-hidden="true" focus
 
 /** What the rail reads from the console and the actions it may ask for. */
 export interface RailView {
-  t(key: string, english: string, args?: Record<string, string | number>): string
+  formatMessage: FormatMessage
   readonly userName: string | undefined
   /** The id of the selected destination, if there is one. */
   readonly selectedId: string | undefined
@@ -53,12 +54,12 @@ function onNavClick(view: RailView, event: MouseEvent, id: string, params: Param
 
 export function renderNav(view: RailView): TemplateResult {
   const saved = visibleSavedViews(view.saved, view.permittedIds)
-  return html`<nav class="rail-nav" aria-label=${view.t('console.nav', 'Console navigation')}>
-    <ul>${renderNavItem(view, OVERVIEW_ID, view.t('console.overview', 'Overview'), 'layers')}</ul>
+  return html`<nav class="rail-nav" aria-label=${view.formatMessage(consoleMessages.nav)}>
+    <ul>${renderNavItem(view, OVERVIEW_ID, view.formatMessage(consoleMessages.overview), 'layers')}</ul>
     ${groupViews(view.permitted).map((group) => html`
       ${group.group ? html`<h3>${group.group}</h3>` : nothing}
       <ul>${group.views.map((item) => renderNavItem(view, item.id, item.label, item.icon))}</ul>`)}
-    ${saved.length > 0 ? html`<h3>${view.t('console.saved', 'Saved views')}</h3>
+    ${saved.length > 0 ? html`<h3>${view.formatMessage(consoleMessages.saved)}</h3>
       <ul>${saved.map((item) => renderNavItem(view, item.view, item.label, 'funnel', sanitizeParams(item.params), true))}</ul>` : nothing}
   </nav>`
 }
@@ -66,8 +67,8 @@ export function renderNav(view: RailView): TemplateResult {
 export function renderBrand(view: RailView): TemplateResult {
   return html`<div class="brand">
     <slot name="brand-icon">${mark}</slot>
-    <span class="wordmark"><slot name="brand">Vertique<small>${view.t('console.product', 'Console')}</small></slot></span>
-    <button class="icon-btn rail-close" type="button" aria-label=${view.t('console.nav.close', 'Close navigation')} @click=${() => view.closeDrawer()}>${icon('x')}</button>
+    <span class="wordmark"><slot name="brand">Vertique<small>${view.formatMessage(consoleMessages.product)}</small></slot></span>
+    <button class="icon-btn rail-close" type="button" aria-label=${view.formatMessage(consoleMessages.navClose)} @click=${() => view.closeDrawer()}>${icon('x')}</button>
   </div>`
 }
 

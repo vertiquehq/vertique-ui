@@ -4,14 +4,14 @@
 //   node tests/consumer.mjs
 //
 // The consumer has no path aliases, no workspace links and no copy of the sources. The only
-// dependency it is given is the shared `lit` runtime. Everything else a package needs must be inside
+// dependencies it is given are the shared `lit` runtime and the message formatter ui-core pins. Everything else a package needs must be inside
 // its tarball, so a missing file, a mismatched pack or an unbundled library fails the build.
 // Finally, the standalone hosts receive their own framework dependencies with the console removed.
 // Outputs live in tests/target, including tarballs, consumer, native and frameworks.
 
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
@@ -28,6 +28,8 @@ const output = join(target, 'consumer')
 const SLUGS = ['core', 'components', 'design', 'forms', 'table', 'console', 'testing']
 const VERSION = '0.1.0'
 const SCOPE = '@vertique/'
+// The message formatter ui-core depends on. Like lit it is installed beside the packs, never bundled into them.
+const FORMATTER = '@formatjs/intl'
 
 const failures = []
 const check = (condition, message) => { if (!condition) failures.push(message) }
@@ -122,6 +124,8 @@ try {
           check(listing.includes(posix.join(posix.dirname(file), id)), label + ': ' + file + ' imports missing ' + id)
         } else if (id === 'lit' || id.startsWith('lit/')) {
           check(existsSync(join(root, 'node_modules/lit')), 'The shared lit runtime is not installed at the workspace root')
+        } else if (id === FORMATTER) {
+          check(manifest.dependencies?.[FORMATTER] !== undefined, label + ': ' + file + ' imports ' + id + ' without declaring it')
         } else if (id.startsWith(SCOPE + 'ui-')) {
           const [, owner, ...rest] = id.split('/')
           const sibling = manifests.get(owner.replace(/^ui-/, ''))
@@ -134,9 +138,11 @@ try {
       }
     }
     // Libraries bundled into dist have no business in a consumer's install: report any still listed.
-    const listed = Object.keys(manifest.dependencies ?? {}).filter(name => name !== 'lit' && !name.startsWith(SCOPE))
+    const listed = Object.keys(manifest.dependencies ?? {}).filter(name => name !== 'lit' && name !== FORMATTER && !name.startsWith(SCOPE))
     check(listed.length === 0, label + ': unexpected runtime dependencies ' + listed.join(', '))
   }
+  check(manifests.get('core')?.manifest.dependencies?.[FORMATTER] === (await json(join(root, 'packages/vertique-ui-core/package.json'))).dependencies?.[FORMATTER],
+    'ui-core must pin the message formatter')
   const designManifest = manifests.get('design')?.manifest
   check(designManifest?.exports?.['./theme.css'], 'ui-design must export ./theme.css')
   check(manifests.get('core')?.manifest.exports?.['./transport'], 'ui-core must export ./transport')
@@ -145,6 +151,9 @@ try {
   // 3. A server-side consumer: the transport compiles with no DOM types and runs with no DOM and no
   // Lit anywhere in the project.
   await writeFile(join(fixture, 'package.json'), '{"type":"module","private":true}')
+  // The package manager installs ui-core's pinned formatter beside it. The clean consumer gets the same files.
+  await mkdir(join(modules, '@formatjs'), { recursive: true })
+  await symlink(await realpath(join(root, 'packages/vertique-ui-core/node_modules', FORMATTER)), join(modules, FORMATTER), 'dir')
   await mkdir(join(fixture, 'headless'), { recursive: true })
   await cp(join(here, 'consumer/headless.ts'), join(fixture, 'headless/headless.ts'))
   await writeFile(join(fixture, 'headless/tsconfig.json'), JSON.stringify({

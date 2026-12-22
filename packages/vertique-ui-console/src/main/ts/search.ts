@@ -1,9 +1,9 @@
-import type { ViewDescriptor } from '@vertique/ui-core'
+import type { FormatMessage, ViewDescriptor } from '@vertique/ui-core'
 import type { ConsoleCommand, ConsoleSavedView } from './types.js'
 import { OVERVIEW_ID, isSafeViewId } from './views.js'
 import { sanitizeParams, type Params } from './routing.js'
+import { consoleMessages } from './messages.js'
 
-export type Translate = (key: string, english: string, args?: Record<string, string | number>) => string
 
 export type EntryAction =
   | { readonly type: 'navigate'; readonly view: string; readonly params: Params }
@@ -53,7 +53,7 @@ export function permittedCommands(
 }
 
 export interface BuildInput {
-  readonly t: Translate
+  readonly formatMessage: FormatMessage
   readonly destinations: readonly Pick<ViewDescriptor, 'id' | 'label' | 'group'>[]
   readonly saved: readonly ConsoleSavedView[]
   readonly commands: readonly ConsoleCommand[]
@@ -62,19 +62,19 @@ export interface BuildInput {
 
 /** Everything the palette may offer, in a stable order. */
 export function buildEntries(input: BuildInput): SearchEntry[] {
-  const { t } = input
+  const { formatMessage } = input
   const entries: SearchEntry[] = [{
     id: `go:${OVERVIEW_ID}`,
     kind: 'destination',
-    label: t('console.go', 'Go to {name}', { name: t('console.overview', 'Overview') }),
-    keywords: [t('console.overview', 'Overview')],
+    label: formatMessage(consoleMessages.go, { name: formatMessage(consoleMessages.overview) }),
+    keywords: [formatMessage(consoleMessages.overview)],
     action: { type: 'navigate', view: OVERVIEW_ID, params: {} }
   }]
   for (const view of input.destinations) {
     entries.push({
       id: `go:${view.id}`,
       kind: 'destination',
-      label: t('console.go', 'Go to {name}', { name: view.label }),
+      label: formatMessage(consoleMessages.go, { name: view.label }),
       ...(view.group ? { group: view.group } : {}),
       keywords: [view.label],
       action: { type: 'navigate', view: view.id, params: {} }
@@ -84,7 +84,7 @@ export function buildEntries(input: BuildInput): SearchEntry[] {
     entries.push({
       id: `saved:${saved.id}`,
       kind: 'saved',
-      label: t('console.openSaved', 'Open saved view {name}', { name: saved.label }),
+      label: formatMessage(consoleMessages.openSaved, { name: saved.label }),
       keywords: [saved.label],
       action: { type: 'navigate', view: saved.view, params: sanitizeParams(saved.params) }
     })
@@ -107,8 +107,8 @@ export function buildEntries(input: BuildInput): SearchEntry[] {
     entries.push({
       id: 'action:save-view',
       kind: 'action',
-      label: t('console.saveCurrent', 'Save current view'),
-      keywords: [t('console.bookmark', 'bookmark'), t('console.pin', 'pin')],
+      label: formatMessage(consoleMessages.saveCurrent),
+      keywords: [formatMessage(consoleMessages.bookmark), formatMessage(consoleMessages.pin)],
       action: { type: 'save-view' }
     })
   }

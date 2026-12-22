@@ -3,3 +3,4 @@
 export * from './context.js'
 export * from './locale.js'
 export * from './transport.js'
+export * from './message.js'

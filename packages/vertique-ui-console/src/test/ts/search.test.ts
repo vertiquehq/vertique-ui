@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildEntries, moveIndex, normalizeText, permittedCommands, rankEntries, type Translate } from '../../main/ts/search.js'
+import { buildEntries, moveIndex, normalizeText, permittedCommands, rankEntries } from '../../main/ts/search.js'
+import { createLocaleContext } from '@vertique/ui-core'
 
-const t: Translate = (_key, english, args) => english.replace(/\{(\w+)\}/g, (_m, name: string) => String(args?.[name] ?? `{${name}}`))
+const { formatMessage } = createLocaleContext({ languages: ['en'] })
 const open = new Set(['overview', 'tickets', 'orders'])
 const can = (action: string): boolean => action === 'ok'
 
@@ -40,7 +41,7 @@ describe('permittedCommands', () => {
 
 describe('buildEntries', () => {
   const entries = buildEntries({
-    t,
+    formatMessage,
     destinations: [{ id: 'tickets', label: 'Tickets', group: 'Support' }, { id: 'orders', label: 'Orders' }],
     saved: [{ id: 's1', label: 'Failed runs', view: 'orders', params: { filter: 'failed', cursor: 'x' } }],
     commands: [{ id: 'c1', label: 'Reload cache', run: () => undefined }, { id: 'c2', label: 'Open tickets filtered', view: 'tickets', params: { filter: 'mine', token: 'x' } }],
@@ -58,14 +59,14 @@ describe('buildEntries', () => {
   })
 
   it('omits the save action when there is nothing to save', () => {
-    const none = buildEntries({ t, destinations: [], saved: [], commands: [], canSaveCurrent: false })
+    const none = buildEntries({ formatMessage, destinations: [], saved: [], commands: [], canSaveCurrent: false })
     expect(none.map((e) => e.id)).toEqual(['go:overview'])
   })
 })
 
 describe('rankEntries', () => {
   const entries = buildEntries({
-    t,
+    formatMessage,
     destinations: [{ id: 'tickets', label: 'Support tickets', group: 'Support' }, { id: 'orders', label: 'Order history' }, { id: 'out', label: 'Reports' }],
     saved: [], commands: [], canSaveCurrent: false
   })

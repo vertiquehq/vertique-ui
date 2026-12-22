@@ -10,7 +10,7 @@
 
 import { html, nothing, render } from 'lit'
 import { createLocaleContext, createUiContext } from '@vertique/ui-core'
-import type { DisposableLocaleContext, LocaleContext, LocaleOptions, UiContext } from '@vertique/ui-core'
+import type { DisposableLocaleContext, LocaleContext, LocaleOptions, MessageDescriptor, UiContext } from '@vertique/ui-core'
 import type { RawRequest, RawResponse, RequestHandler } from '@vertique/ui-core/transport'
 import { createShopServer, ROLES } from '../../examples/standalone/src/shop.js'
 import type { Role, ShopServer } from '../../examples/standalone/src/shop.js'
@@ -90,7 +90,10 @@ function createStageLocale(initial: Globals): StageLocale {
     get language() { return real.language },
     get direction() { return real.direction },
     get timeZone() { return real.timeZone },
-    t: (key, english, args) => real.t(key, stretched ? pseudo(english) : english, args),
+    formatMessage: (descriptor, values) => real.formatMessage(stretch(descriptor, stretched), values),
+    formatRich: (descriptor, values, tags) => real.formatRich(stretch(descriptor, stretched), values, tags),
+    list: (items, options) => real.list(items, options),
+    relativeTime: (value, unit, options) => real.relativeTime(value, unit, options),
     date: value => real.date(value),
     number: value => real.number(value),
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
@@ -101,6 +104,13 @@ function createStageLocale(initial: Globals): StageLocale {
       listeners.forEach(listener => listener())
     }
   }
+}
+
+/** The pseudo language stretches the English source; a precompiled source is left as it is. */
+function stretch(descriptor: MessageDescriptor, stretched: boolean): MessageDescriptor {
+  return stretched && typeof descriptor.defaultMessage === 'string'
+    ? { ...descriptor, defaultMessage: pseudo(descriptor.defaultMessage) }
+    : descriptor
 }
 
 function brief(value: unknown): string {

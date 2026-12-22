@@ -6,6 +6,7 @@ import { describeProblem, type MessageProblem } from './form-messages.js'
 import { modeAt } from './form-modes.js'
 import { fieldLabel, type FormEnv } from './form-model.js'
 import type { WidgetHost } from './form-widget-host.js'
+import { formsMessages } from './messages.js'
 
 /** What the summary reads from the form. */
 export interface SummaryView {
@@ -53,24 +54,21 @@ export function renderSummary(view: SummaryView): TemplateResult | typeof nothin
   for (const problem of view.extraProblems) add(undefined, problem.pointer, describeProblem(env.messages, problem))
   if (supplied) {
     items.push({
-      message: env.t('forms.supplied', 'Some of these values are supplied by the application and cannot be changed here.')
+      message: env.formatMessage(formsMessages.supplied)
     })
   }
   if (view.blocked) {
     items.push({
-      message: env.t(
-        'forms.blocked',
-        'Some existing values cannot be edited here, so this form cannot be submitted.'
-      )
+      message: env.formatMessage(formsMessages.blocked)
     })
   }
   if (view.rawEmpty) {
-    items.push({ message: env.t('forms.rawEmpty', 'Complete the form before continuing.') })
+    items.push({ message: env.formatMessage(formsMessages.rawEmpty) })
   }
   if (items.length === 0) return nothing
   return html`<div class="summary" id="summary" role="alert" tabindex="-1" aria-labelledby="${prefix}-summary-title">
     <h3 id="${prefix}-summary-title">
-      ${env.t('forms.summary', 'Check these values before continuing')}
+      ${env.formatMessage(formsMessages.summary)}
     </h3>
     <ul>
       ${items.map(

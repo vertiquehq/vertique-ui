@@ -26,6 +26,7 @@ import type {
 } from '@vertique/ui-table'
 import { SHOP } from './shop.js'
 import type { ReturnPage, ReturnRecord } from './shop.js'
+import { shopMessages } from './messages.js'
 
 export const RETURNS_TAG = 'shop-returns'
 
@@ -54,7 +55,6 @@ type Phase =
   | { readonly kind: 'denied' }
   | { readonly kind: 'failed'; readonly status: number | undefined }
 
-const NOTHING_FOUND = 'No returns match.'
 
 class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()) {
   static override styles = [...sharedStyles(), css`
@@ -190,14 +190,14 @@ class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()
     const context = this.context
     if (context === undefined) return
     const confirmed = await confirmAction(invoker, {
-      title: this.t('shop.approve.title', 'Approve this return?'),
-      description: this.t('shop.approve.description', '{customer} will be refunded {amount} {currency}.', {
+      title: this.formatMessage(shopMessages.approveTitle),
+      description: this.formatMessage(shopMessages.approveDescription, {
         customer: record.customer,
         amount: record.amount,
         currency: record.currency
       }),
-      confirm: this.t('shop.approve.confirm', 'Approve'),
-      cancel: this.t('shop.approve.cancel', 'Cancel')
+      confirm: this.formatMessage(shopMessages.approveConfirm),
+      cancel: this.formatMessage(shopMessages.approveCancel)
     })
     // One command per return across every view on this context.
     if (!confirmed || context !== this.context || !context.begin(`return:${record.id}`)) return
@@ -209,15 +209,15 @@ class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()
       )
       if (context !== this.context) return
       if (result.kind === 'applied') {
-        this.notice = this.t('shop.approve.done', 'Return {id} approved.', { id: record.id })
+        this.notice = this.formatMessage(shopMessages.approveDone, { id: record.id })
         await this.#load()
       } else if (result.kind === 'refused') {
-        this.notice = this.t('shop.approve.refused', 'The shop did not approve return {id}.', { id: record.id })
+        this.notice = this.formatMessage(shopMessages.approveRefused, { id: record.id })
         if (result.problem.status === 403 || result.problem.status === 404) context.invalidate(`returns:${record.id}`)
         else await this.#load() // for example a conflict: show the row as it is now
       } else {
         // The answer was lost. Never repeat the write blindly: read the state and let the person decide.
-        this.notice = this.t('shop.approve.unknown', 'The outcome of return {id} is unknown. The list was reloaded.', { id: record.id })
+        this.notice = this.formatMessage(shopMessages.approveUnknown, { id: record.id })
         await this.#load()
       }
     } finally {
@@ -228,19 +228,19 @@ class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()
 
   #columns(): readonly TableColumn[] {
     return [
-      { id: 'item', label: this.t('shop.col.item', 'Item'), alwaysShown: true },
-      { id: 'customer', label: this.t('shop.col.customer', 'Customer') },
+      { id: 'item', label: this.formatMessage(shopMessages.colItem), alwaysShown: true },
+      { id: 'customer', label: this.formatMessage(shopMessages.colCustomer) },
       {
         id: 'amount',
-        label: this.t('shop.col.amount', 'Amount'),
+        label: this.formatMessage(shopMessages.colAmount),
         numeric: true,
         // The amount is an exact decimal string: show it as the shop sent it.
         cell: (row: TableRow) => `${String(row['amount'])} ${String(row['currency'])}`
       },
       {
         id: 'status',
-        label: this.t('shop.col.status', 'Status'),
-        cell: (row: TableRow) => (row['status'] === 'APPROVED' ? this.t('shop.status.approved', 'Approved') : this.t('shop.status.requested', 'Requested'))
+        label: this.formatMessage(shopMessages.colStatus),
+        cell: (row: TableRow) => (row['status'] === 'APPROVED' ? this.formatMessage(shopMessages.statusApproved) : this.formatMessage(shopMessages.statusRequested))
       }
     ]
   }
@@ -248,11 +248,11 @@ class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()
   #filters(): readonly TableFilter[] {
     return [{
       id: 'status',
-      label: this.t('shop.filter.status', 'Status'),
+      label: this.formatMessage(shopMessages.filterStatus),
       kind: 'select',
       options: [
-        { value: 'REQUESTED', label: this.t('shop.status.requested', 'Requested') },
-        { value: 'APPROVED', label: this.t('shop.status.approved', 'Approved') }
+        { value: 'REQUESTED', label: this.formatMessage(shopMessages.statusRequested) },
+        { value: 'APPROVED', label: this.formatMessage(shopMessages.statusApproved) }
       ]
     }]
   }
@@ -264,18 +264,18 @@ class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()
       <section class="panel" aria-labelledby="detail-title">
         <div class="view-head">
           <h3 id="detail-title">${record.item}</h3>
-          <button type="button" class="quiet" @click=${() => this.#close()}>${this.t('shop.detail.close', 'Close')}</button>
+          <button type="button" class="quiet" @click=${() => this.#close()}>${this.formatMessage(shopMessages.detailClose)}</button>
         </div>
         <dl class="facts">
-          <dt>${this.t('shop.col.customer', 'Customer')}</dt><dd>${record.customer}</dd>
-          <dt>${this.t('shop.col.amount', 'Amount')}</dt><dd>${record.amount} ${record.currency}</dd>
-          <dt>${this.t('shop.col.status', 'Status')}</dt><dd>${record.status === 'APPROVED' ? this.t('shop.status.approved', 'Approved') : this.t('shop.status.requested', 'Requested')}</dd>
+          <dt>${this.formatMessage(shopMessages.colCustomer)}</dt><dd>${record.customer}</dd>
+          <dt>${this.formatMessage(shopMessages.colAmount)}</dt><dd>${record.amount} ${record.currency}</dd>
+          <dt>${this.formatMessage(shopMessages.colStatus)}</dt><dd>${record.status === 'APPROVED' ? this.formatMessage(shopMessages.statusApproved) : this.formatMessage(shopMessages.statusRequested)}</dd>
         </dl>
         ${canApprove ? html`
           <div class="detail-actions">
             <button type="button" class="primary" ?disabled=${pending} aria-busy=${pending ? 'true' : 'false'}
               @click=${(event: Event) => void this.#approve(record, event.currentTarget as HTMLElement)}>
-              ${this.t('shop.approve.action', 'Approve return')}
+              ${this.formatMessage(shopMessages.approveAction)}
             </button>
           </div>` : nothing}
       </section>`
@@ -286,18 +286,18 @@ class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()
     const selected = this.returnId === undefined ? undefined : this.rows.find((row) => row.id === this.returnId)
     return html`
       <section class="view" aria-busy=${phase.kind === 'loading' ? 'true' : 'false'}>
-        <header class="view-head"><div><h2>${this.t('shop.returns.title', 'Returns')}</h2></div></header>
+        <header class="view-head"><div><h2>${this.formatMessage(shopMessages.returnsTitle)}</h2></div></header>
         <div role="status" aria-live="polite" class="muted">${this.notice}</div>
-        ${phase.kind === 'denied' ? html`<p class="error" role="alert">${this.t('shop.returns.denied', 'You do not have access to returns.')}</p>` : nothing}
+        ${phase.kind === 'denied' ? html`<p class="error" role="alert">${this.formatMessage(shopMessages.returnsDenied)}</p>` : nothing}
         ${phase.kind === 'failed' ? html`
           <p class="error" role="alert">
-            ${this.t('shop.returns.failed', 'Returns could not be loaded.')}${phase.status === undefined ? '' : ` (${phase.status})`}
-            <button type="button" @click=${() => void this.#load()}>${this.t('shop.returns.retry', 'Try again')}</button>
+            ${this.formatMessage(shopMessages.returnsFailed)}${phase.status === undefined ? '' : ` (${phase.status})`}
+            <button type="button" @click=${() => void this.#load()}>${this.formatMessage(shopMessages.returnsRetry)}</button>
           </p>` : nothing}
         ${phase.kind === 'ready' || phase.kind === 'loading' ? html`
           <vertique-table
             .context=${this.context}
-            .caption=${this.t('shop.returns.caption', 'Returns')}
+            .caption=${this.formatMessage(shopMessages.returnsCaption)}
             .columns=${this.#columns()}
             .rows=${this.rows}
             .filters=${this.#filters()}
@@ -311,7 +311,7 @@ class ShopReturns extends withUiContext(LitElement, host => host.requestUpdate()
             @vertique-table-page=${(event: CustomEvent<TablePageDetail>) => this.#page(event)}
             @vertique-table-row-selected=${(event: CustomEvent<TableRowSelectedDetail>) => this.#select(event)}
           ></vertique-table>
-          ${phase.kind === 'ready' && this.rows.length === 0 ? html`<p class="empty">${this.t('shop.returns.empty', NOTHING_FOUND)}</p>` : nothing}
+          ${phase.kind === 'ready' && this.rows.length === 0 ? html`<p class="empty">${this.formatMessage(shopMessages.returnsEmpty)}</p>` : nothing}
           ${selected === undefined ? nothing : this.#detail(selected)}` : nothing}
       </section>`
   }

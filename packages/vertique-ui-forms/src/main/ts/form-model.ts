@@ -1,16 +1,17 @@
 // Shared, Lit-free helpers for the form and the display: the environment a render needs, label and
 // widget resolution, and widget state. Keeping them here keeps every rule testable without a DOM.
 
-import type { UiContext } from '@vertique/ui-core'
+import type { FormatMessage, UiContext } from '@vertique/ui-core'
 import { humanize, localizedText, lookupHint, readHints, type FieldHint, type HintMap } from './form-hints.js'
-import type { MessageEnv, Translate } from './form-messages.js'
+import type { MessageEnv } from './form-messages.js'
 import { readFieldModes, type ModeMap } from './form-modes.js'
 import type { FieldRegistry, FieldState, FieldWidget, LabelResolver, WidgetFieldType } from './form-types.js'
 import { compileSchema, type CompiledSchema, type SchemaNode } from './schema-compile.js'
 import { readPointer, wildcardPointer } from './schema-values.js'
+import { formsMessages } from './messages.js'
 
 export interface FormEnv {
-  readonly t: Translate
+  readonly formatMessage: FormatMessage
   readonly context: UiContext | undefined
   readonly language: string
   readonly hints: HintMap
@@ -31,10 +32,10 @@ export interface FormSource {
   readonly fieldModes?: unknown
 }
 
-export function createEnv(t: Translate, context: UiContext | undefined, source: FormSource = {}): FormEnv {
+export function createEnv(formatMessage: FormatMessage, context: UiContext | undefined, source: FormSource = {}): FormEnv {
   const format = (value: number): string => (context ? context.locale.number(value) : String(value))
   return {
-    t,
+    formatMessage,
     context,
     language: context?.locale.language ?? 'en',
     hints: readHints(source.hints),
@@ -42,7 +43,7 @@ export function createEnv(t: Translate, context: UiContext | undefined, source: 
     labels: source.labels,
     modes: readFieldModes(source.fieldModes),
     format,
-    messages: { t, format }
+    messages: { formatMessage, format }
   }
 }
 
@@ -61,7 +62,7 @@ export function fieldLabel(
   if (fromHint !== undefined) return fromHint
   if (node.meta.title !== undefined) return node.meta.title
   if (key !== undefined) return humanize(key)
-  return env.t('forms.item', 'Item {number}', { number: rowNumber ?? 1 })
+  return env.formatMessage(formsMessages.item, { number: rowNumber ?? 1 })
 }
 
 export function fieldDescription(env: FormEnv, pointer: string, node: SchemaNode): string | undefined {
@@ -87,7 +88,7 @@ function businessLabel(env: FormEnv, pointer: string, value?: string | number | 
 export function enumLabel(env: FormEnv, pointer: string, value: string | number | boolean): string {
   const business = businessLabel(env, pointer, value)
   if (business !== undefined) return business
-  if (typeof value === 'boolean') return value ? env.t('forms.yes', 'Yes') : env.t('forms.no', 'No')
+  if (typeof value === 'boolean') return value ? env.formatMessage(formsMessages.yes) : env.formatMessage(formsMessages.no)
   if (typeof value === 'number') return env.format(value)
   return value
 }

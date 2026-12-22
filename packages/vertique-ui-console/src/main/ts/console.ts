@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
-import type { UiContext, ViewDescriptor } from '@vertique/ui-core'
+import type { FormatMessage, UiContext, ViewDescriptor } from '@vertique/ui-core'
 import { withUiContext, icon, sharedStyles } from '@vertique/ui-components'
 import { renderBrand, renderNav, renderUser, trapTab, type RailView } from './console-rail.js'
 import { renderState, type MainView } from './console-main.js'
@@ -20,6 +20,7 @@ import type {
 import {
   OVERVIEW_ID, normalizeViews, permittedViews, resolveSelection, type Selection
 } from './views.js'
+import { consoleMessages } from './messages.js'
 
 const WIDE_PX = 768
 const NO_PARAMS: Params = Object.freeze({})
@@ -96,11 +97,11 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
   private resizeObserver: ResizeObserver | undefined
   private intentListeners = new Map<string, (event: Event) => void>()
   private readonly mounts: MountController
-  private readonly tr = (key: string, english: string, args?: Record<string, string | number>): string => this.t(key, english, args)
+  private readonly tr: FormatMessage = (descriptor, values) => this.formatMessage(descriptor, values)
 
   private readonly savedViews = new SavedViewsController(this, {
     focusReturn: this.focusReturn,
-    t: this.tr,
+    formatMessage: this.tr,
     live: () => this.liveContext() !== undefined,
     store: () => this.savedViewStore,
     selectionId: () => this.selectionId(),
@@ -110,7 +111,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
 
   private readonly palette = new PaletteController(this, {
     focusReturn: this.focusReturn,
-    t: this.tr,
+    formatMessage: this.tr,
     live: () => this.liveContext() !== undefined,
     permitted: () => this.permitted,
     permittedIds: () => this.permittedIds,
@@ -248,9 +249,9 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
   }
 
   private selectionLabel(): string {
-    if (this.selection.kind === 'overview') return this.t('console.overview', 'Overview')
+    if (this.selection.kind === 'overview') return this.formatMessage(consoleMessages.overview)
     if (this.selection.kind === 'view') return this.selection.view.label
-    return this.t('console.unavailable.title', "This destination isn't available")
+    return this.formatMessage(consoleMessages.unavailableTitle)
   }
 
   private mountKey(): string {
@@ -270,7 +271,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     const previous = this.lastSelectionKey
     this.lastSelectionKey = key
     if (previous !== '' && !previous.startsWith('x:') && key.startsWith('x:')) {
-      this.say(this.t('console.revoked', 'A destination is no longer available to you.'))
+      this.say(this.formatMessage(consoleMessages.revoked))
       this.focusMain = true
     }
   }
@@ -297,7 +298,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
       const after = this.selectionId()
       if (after !== undefined && after !== before) {
         this.fire('vertique-view-selected', { id: after })
-        this.say(this.t('console.opened', 'Opened {name}', { name: this.selectionLabel() }))
+        this.say(this.formatMessage(consoleMessages.opened, { name: this.selectionLabel() }))
         this.focusMainRegion()
       }
     })
@@ -348,8 +349,8 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     }
     if (changedView) {
       this.fire('vertique-view-selected', { id: view, params: clean })
-      const label = view === OVERVIEW_ID ? this.t('console.overview', 'Overview') : this.permitted.find((v) => v.id === view)?.label ?? ''
-      this.say(this.t('console.opened', 'Opened {name}', { name: label }))
+      const label = view === OVERVIEW_ID ? this.formatMessage(consoleMessages.overview) : this.permitted.find((v) => v.id === view)?.label ?? ''
+      this.say(this.formatMessage(consoleMessages.opened, { name: label }))
     }
     if (options.focus !== false && changedView) this.focusMain = true
     this.closeDrawer(false)
@@ -479,7 +480,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
 
   private railView(): RailView {
     return {
-      t: this.tr,
+      formatMessage: this.tr,
       userName: this.userName,
       selectedId: this.selectionId(),
       params: this._params,
@@ -494,7 +495,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
 
   private mainView(live: boolean): MainView {
     return {
-      t: this.tr,
+      formatMessage: this.tr,
       formatNumber: (n) => this.context?.locale.number(n) ?? String(n),
       date: (value) => this.date(value),
       can: (action) => this.can(action),
@@ -521,7 +522,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     const selection = this.selection
     const trail: string[] = []
     if (selection.kind === 'view' && selection.view.group) trail.push(selection.view.group)
-    return html`<nav class="crumbs" aria-label=${this.t('console.breadcrumb', 'Breadcrumb')}>
+    return html`<nav class="crumbs" aria-label=${this.formatMessage(consoleMessages.breadcrumb)}>
       <ol>
         ${trail.map((item) => html`<li>${item}</li>`)}
         <li aria-current="page"><h1>${this.selectionLabel()}</h1></li>
@@ -541,19 +542,19 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
           ${renderNav(rail)}
           <div class="rail-foot">
             <button class="nav-item collapse-toggle" type="button" aria-expanded=${this._collapsed ? 'false' : 'true'} @click=${() => { this._collapsed = !this._collapsed }}>
-              ${icon(this._collapsed ? 'chevron-right' : 'chevron-left')}<span class="toggle-label nav-label">${this._collapsed ? this.t('console.expand', 'Expand navigation') : this.t('console.collapse', 'Collapse navigation')}</span>
+              ${icon(this._collapsed ? 'chevron-right' : 'chevron-left')}<span class="toggle-label nav-label">${this._collapsed ? this.formatMessage(consoleMessages.expand) : this.formatMessage(consoleMessages.collapse)}</span>
             </button>
             ${renderUser(rail)}
           </div>
         </aside>
         <div class="scrim" @click=${() => this.closeDrawer(true)}></div>
         <header class="top" ?inert=${this._drawer}>
-          <a class="skip" href="#main" ?inert=${this._drawer} @click=${(event: Event) => { event.preventDefault(); this.focusMainRegion() }}>${this.t('console.skip', 'Skip to content')}</a>
-          <button class="icon-btn menu-button" type="button" aria-label=${this.t('console.nav.open', 'Open navigation')} aria-controls="rail" aria-expanded=${this._drawer ? 'true' : 'false'} @click=${() => this.openDrawer()}>${icon('menu')}</button>
+          <a class="skip" href="#main" ?inert=${this._drawer} @click=${(event: Event) => { event.preventDefault(); this.focusMainRegion() }}>${this.formatMessage(consoleMessages.skip)}</a>
+          <button class="icon-btn menu-button" type="button" aria-label=${this.formatMessage(consoleMessages.navOpen)} aria-controls="rail" aria-expanded=${this._drawer ? 'true' : 'false'} @click=${() => this.openDrawer()}>${icon('menu')}</button>
           ${this.renderBreadcrumb()}
           <div class="top-actions">
             <button class="search-button search-hint" type="button" ?disabled=${!live} aria-keyshortcuts=${this.shortcuts ? 'Control+K Meta+K /' : nothing} @click=${() => this.palette.open()}>
-              ${icon('search')}<span class="search-label">${this.t('console.search.short', 'Search')}</span>${shortcut ? html`<kbd>${shortcut}</kbd>` : nothing}
+              ${icon('search')}<span class="search-label">${this.formatMessage(consoleMessages.searchShort)}</span>${shortcut ? html`<kbd>${shortcut}</kbd>` : nothing}
             </button>
             <slot name="tools"></slot>
           </div>

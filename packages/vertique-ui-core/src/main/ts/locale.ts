@@ -1,15 +1,18 @@
 // Per-mount locale context: language lookup, typed message formatting, formatters and reactive switching.
 // No global state, no DOM access, no host document mutation.
 
-import { formatMessage, MessageSyntaxError, MissingArgumentError } from './locale-message.js'
-import type { MessageArgs } from './locale-message.js'
+import { createFormatters, createIntl, createIntlCache, IntlErrorCode } from '@formatjs/intl'
+import type { LocaleMessage, MessageDescriptor, MessageTags, MessageValues, PrecompiledMessage } from './message.js'
 import {
   baseLanguage, browserLanguages, canonicalLanguages, directionOf, lookupCandidates, runtimeTimeZone,
   validTimeZone
 } from './locale-resolve.js'
 
-/** Flat message catalogue: full message key to ICU message text. */
-export type LocaleMessages = Readonly<Record<string, string>>
+/**
+ * Flat message catalogue: full message key to ICU MessageFormat text, or to the same message precompiled
+ * (`formatjs compile --ast`). A host pack may mix both.
+ */
+export type LocaleMessages = Readonly<Record<string, LocaleMessage>>
 
 /** Host overrides: language tag to message catalogue. An override wins over the package text of the same language. */
 export type LocaleOverrides = Readonly<Record<string, LocaleMessages>>
@@ -26,6 +29,13 @@ export interface LocaleDiagnostic {
   reason: 'missing' | 'malformed' | 'load-failed'
 }
 
+/** Named formats a message can select, such as `{amount, number, price}`. Set once on the context. */
+export interface LocaleFormats {
+  readonly number?: Readonly<Record<string, Intl.NumberFormatOptions>>
+  readonly date?: Readonly<Record<string, Intl.DateTimeFormatOptions>>
+  readonly time?: Readonly<Record<string, Intl.DateTimeFormatOptions>>
+}
+
 export interface LocaleOptions {
   /** Ordered BCP 47 preferences. Invalid tags are ignored. */
   languages?: readonly string[]
@@ -37,6 +47,8 @@ export interface LocaleOptions {
   timeZone?: string
   /** Explicit direction; derived from the language otherwise. */
   direction?: 'ltr' | 'rtl'
+  /** Named number, date and time formats for messages. They apply in the context's format locale and zone. */
+  formats?: LocaleFormats
   overrides?: LocaleOverrides
   load?: CatalogueLoader
   /** Longest wait for one staged catalogue load. Default 10000. */
@@ -49,9 +61,27 @@ export interface LocaleContext {
   readonly language: string
   readonly direction: 'ltr' | 'rtl'
   readonly timeZone: string
-  t(key: string, english: string, args?: Record<string, string | number>): string
+  /**
+   * Formats a message to text. Tags in the message appear as text; use {@link LocaleContext.formatRich} to render them.
+   * Never throws and never returns the id: a missing value renders empty and the English source is the last resort.
+   */
+  formatMessage(descriptor: MessageDescriptor, values?: MessageValues): string
+  /**
+   * Formats a message whose tags render through the supplied functions. Returns the text parts and the tag results in order.
+   * A tag without a function appears as text.
+   */
+  formatRich<T = never>(
+    descriptor: MessageDescriptor, values: MessageValues | undefined, tags: MessageTags<T>
+  ): Array<string | T>
   date(value: string | number | Date): string
   number(value: number): string
+  /** Joins items as a list in the format locale, for example "a, b and c". */
+  list(items: readonly string[], options?: { style?: 'long' | 'short' | 'narrow'; type?: 'conjunction' | 'disjunction' | 'unit' }): string
+  /** Formats a distance from now in the format locale, for example "in 3 days". */
+  relativeTime(
+    value: number, unit: Intl.RelativeTimeFormatUnit,
+    options?: { numeric?: 'always' | 'auto'; style?: 'long' | 'short' | 'narrow' }
+  ): string
   subscribe(listener: () => void): () => void
   update(settings: Partial<LocaleOptions>): Promise<void>
 }
@@ -62,8 +92,6 @@ export interface DisposableLocaleContext extends LocaleContext {
 }
 
 const DEFAULT_LOAD_TIMEOUT_MS = 10_000
-const MAX_CATALOGUE_ENTRIES = 20_000
-const MAX_MESSAGE = 4096
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
 const INSTANT = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/
 
@@ -74,11 +102,15 @@ interface Resolved {
   formatLocale: string
   timeZone: string
   direction: 'ltr' | 'rtl'
-  overrides: Map<string, Map<string, string>>
+  formats: LocaleFormats
+  overrides: Map<string, Map<string, LocaleMessage>>
   loader: CatalogueLoader | undefined
   loadTimeoutMs: number
   onDiagnostic: ((diagnostic: LocaleDiagnostic) => void) | undefined
   // lazily created formatters, valid for this immutable snapshot
+  cache?: ReturnType<typeof createIntlCache>
+  formatters?: ReturnType<typeof createFormatters>
+  engines?: Map<string, Engine>
   numberFormat?: Intl.NumberFormat
   dateTimeFormat?: Intl.DateTimeFormat
   dateOnlyFormat?: Intl.DateTimeFormat
@@ -86,7 +118,7 @@ interface Resolved {
 
 type CatalogueState =
   | { state: 'loading'; done: Promise<void> }
-  | { state: 'ready'; messages: Map<string, string> }
+  | { state: 'ready'; messages: Map<string, LocaleMessage> }
   | { state: 'failed' }
 
 const NAMESPACE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/
@@ -101,29 +133,26 @@ function namespaceOf(key: string): string {
   return NAMESPACE.test(namespace) ? namespace : ''
 }
 
-function sanitizeMessages(raw: unknown, namespace: string | undefined): Map<string, string> {
-  const result = new Map<string, string>()
+function sanitizeMessages(raw: unknown, namespace: string | undefined): Map<string, LocaleMessage> {
+  const result = new Map<string, LocaleMessage>()
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return result
   }
-  for (const key of Object.keys(raw)) {
+  for (const key of Object.keys(raw)) { // own keys only
     const value = (raw as Record<string, unknown>)[key]
-    if (typeof value !== 'string' || value.length > MAX_MESSAGE) {
+    if (typeof value !== 'string' && !Array.isArray(value)) {
       continue
     }
     if (namespace !== undefined && !key.startsWith(`${namespace}.`)) {
       continue // a catalogue cannot speak for another namespace
     }
-    result.set(key, value)
-    if (result.size >= MAX_CATALOGUE_ENTRIES) {
-      break
-    }
+    result.set(key, value as LocaleMessage)
   }
   return result
 }
 
-function sanitizeOverrides(raw: LocaleOverrides | undefined): Map<string, Map<string, string>> {
-  const result = new Map<string, Map<string, string>>()
+function sanitizeOverrides(raw: LocaleOverrides | undefined): Map<string, Map<string, LocaleMessage>> {
+  const result = new Map<string, Map<string, LocaleMessage>>()
   if (typeof raw !== 'object' || raw === null) {
     return result
   }
@@ -175,6 +204,7 @@ function resolveOptions(options: LocaleOptions): Resolved {
     direction: options.direction === 'rtl' || options.direction === 'ltr'
       ? options.direction
       : directionOf(languages[0]!),
+    formats: typeof options.formats === 'object' && options.formats !== null ? options.formats : {},
     overrides: sanitizeOverrides(options.overrides),
     loader: typeof options.load === 'function' ? options.load : undefined,
     loadTimeoutMs: typeof timeout === 'number' && timeout > 0 && Number.isFinite(timeout)
@@ -195,6 +225,76 @@ function activeCandidates(candidates: readonly string[]): string[] {
   }
   return result
 }
+
+
+/** One FormatJS instance for one language. Its `messages` hold the single message being formatted. */
+interface Engine {
+  intl: ReturnType<typeof createIntl>
+  messages: Record<string, unknown>
+}
+
+/** The outcome of one formatting call: set by the engine's error hook while the call runs. */
+interface CallState {
+  failed: boolean
+  missing?: string
+}
+
+type Values = Record<string, unknown>
+
+const MISSING_VALUE = /context variable "([^"]+)" was not provided/
+const MAX_DEFAULTED_VALUES = 64
+const TAG_NODE = 8
+const NESTED_OPTION_NODES = new Set([5, 6]) // select, plural
+
+/** Tag names an already parsed message uses; a text message is parsed by FormatJS and needs no walk. */
+function tagNamesOf(message: PrecompiledMessage, names: Set<string> = new Set()): Set<string> {
+  for (const node of message) {
+    const type = node['type']
+    if (type === TAG_NODE) {
+      names.add(String(node['value']))
+      const children = node['children']
+      if (Array.isArray(children)) {
+        tagNamesOf(children as PrecompiledMessage, names)
+      }
+    } else if (typeof type === 'number' && NESTED_OPTION_NODES.has(type)) {
+      const options = node['options']
+      if (typeof options === 'object' && options !== null) {
+        for (const option of Object.values(options as Record<string, { value?: unknown }>)) {
+          if (Array.isArray(option?.value)) {
+            tagNamesOf(option.value as PrecompiledMessage, names)
+          }
+        }
+      }
+    }
+  }
+  return names
+}
+
+/** Text of a message that cannot be formatted: the source itself, or the literal text of a precompiled one. */
+function sourceText(message: LocaleMessage): string {
+  if (typeof message === 'string') {
+    return message
+  }
+  return message.map((node) => node['type'] === 0 ? String(node['value']) : '').join('')
+}
+
+function cleanValues(raw: MessageValues | undefined): Values {
+  const values: Values = Object.create(null) as Values
+  if (typeof raw !== 'object' || raw === null) {
+    return values
+  }
+  for (const name of Object.keys(raw)) {
+    const value: unknown = raw[name]
+    if (typeof value === 'string' || typeof value === 'boolean' || typeof value === 'bigint'
+      || (typeof value === 'number' && Number.isFinite(value))
+      || (value instanceof Date && !Number.isNaN(value.getTime()))) {
+      values[name] = value
+    }
+  }
+  return values
+}
+
+const textTag = (name: string) => (chunks: readonly unknown[]): string => `<${name}>${chunks.join('')}</${name}>`
 
 export function createLocaleContext(options: LocaleOptions = {}): DisposableLocaleContext {
   let current = resolveOptions(options ?? {})
@@ -315,7 +415,7 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
     return numberFormat(snapshot).format(value)
   }
 
-  function lookup(snapshot: Resolved, candidate: string, key: string): string | undefined {
+  function lookup(snapshot: Resolved, candidate: string, key: string): LocaleMessage | undefined {
     const override = snapshot.overrides.get(candidate)?.get(key)
     if (override !== undefined) {
       return override
@@ -327,19 +427,134 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
     return undefined
   }
 
-  function translate(key: string, english: string, rawArgs?: Record<string, string | number>): string {
-    const snapshot = current
-    const namespace = namespaceOf(key)
-    const args: Record<string, string | number> = {}
-    if (rawArgs !== undefined && rawArgs !== null) {
-      for (const name of Object.keys(rawArgs)) {
-        const value = rawArgs[name]
-        if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) {
-          args[name] = value
-        }
+  let call: CallState | undefined
+
+  function engineFor(snapshot: Resolved, language: string): Engine {
+    snapshot.engines ??= new Map()
+    let engine = snapshot.engines.get(language)
+    if (engine === undefined) {
+      snapshot.cache ??= createIntlCache()
+      const messages: Record<string, unknown> = Object.create(null) as Record<string, unknown>
+      engine = {
+        messages,
+        intl: createIntl({
+          locale: language,
+          defaultLocale: 'en',
+          timeZone: snapshot.timeZone,
+          formats: snapshot.formats as never,
+          messages: messages as never,
+          onError: (error) => {
+            const code = (error as { code?: unknown }).code
+            if (call === undefined || code === IntlErrorCode.MISSING_TRANSLATION || code === IntlErrorCode.MISSING_DATA) {
+              return
+            }
+            call.failed = true
+            call.missing ??= MISSING_VALUE.exec(String((error as Error).message))?.[1]
+          }
+        }, snapshot.cache)
+      }
+      snapshot.engines.set(language, engine)
+    }
+    return engine
+  }
+
+  /** Plurals follow the message language; numbers and dates follow the format locale and the context's zone. */
+  function formattersFor(snapshot: Resolved): unknown {
+    snapshot.cache ??= createIntlCache()
+    if (snapshot.formatters === undefined) {
+      const base = createFormatters(snapshot.cache)
+      snapshot.formatters = {
+        ...base,
+        getNumberFormat: (_locale: unknown, options?: Parameters<typeof base.getNumberFormat>[1]) =>
+          base.getNumberFormat(snapshot.formatLocale, options),
+        getDateTimeFormat: (_locale: unknown, options?: Parameters<typeof base.getDateTimeFormat>[1]) =>
+          base.getDateTimeFormat(snapshot.formatLocale, { timeZone: snapshot.timeZone, ...options })
       }
     }
-    const frozen: MessageArgs = args
+    return snapshot.formatters
+  }
+
+  /** Formats one message in one language. Returns undefined when FormatJS reports any error. */
+  function attempt(
+    snapshot: Resolved, language: string, id: string, message: LocaleMessage, values: Values,
+    tags: MessageTags<unknown> | undefined, state: CallState
+  ): string | unknown[] | undefined {
+    if (message === '') {
+      return ''
+    }
+    const engine = engineFor(snapshot, language)
+    const merged: Values = Object.create(null) as Values
+    if (Array.isArray(message)) {
+      for (const name of tagNamesOf(message)) {
+        merged[name] = textTag(name)
+      }
+    }
+    Object.assign(merged, values)
+    if (tags !== undefined) {
+      for (const name of Object.keys(tags)) {
+        merged[name] = tags[name]
+      }
+    }
+    const previous = call
+    call = state
+    engine.messages[id] = message
+    try {
+      const result = engine.intl.formatMessage(
+        { id }, merged as never,
+        { ignoreTag: tags === undefined, formatters: formattersFor(snapshot) } as never
+      ) as string | unknown[]
+      return state.failed ? undefined : result
+    } catch {
+      state.failed = true
+      return undefined
+    } finally {
+      delete engine.messages[id]
+      call = previous
+    }
+  }
+
+  function tryCandidate(
+    snapshot: Resolved, language: string, id: string, message: LocaleMessage, values: Values,
+    tags: MessageTags<unknown> | undefined
+  ): string | unknown[] | undefined {
+    let result = attempt(snapshot, language, id, message, values, tags, { failed: false })
+    if (result === undefined && tags !== undefined) {
+      // a tag without a function appears as text
+      result = attempt(snapshot, language, id, message, values, undefined, { failed: false })
+    }
+    return result
+  }
+
+  /** The bundled English source: a value it needs but did not get renders empty. It never throws. */
+  function formatEnglish(
+    snapshot: Resolved, descriptor: MessageDescriptor, values: Values, tags: MessageTags<unknown> | undefined
+  ): string | unknown[] | undefined {
+    const english = descriptor.defaultMessage
+    const defaulted: Values = Object.assign(Object.create(null) as Values, values)
+    for (let round = 0; round <= MAX_DEFAULTED_VALUES; round++) {
+      let state: CallState = { failed: false }
+      let result = attempt(snapshot, 'en', descriptor.id, english, defaulted, tags, state)
+      if (result === undefined && tags !== undefined && state.missing === undefined) {
+        result = attempt(snapshot, 'en', descriptor.id, english, defaulted, undefined, state = { failed: false })
+      }
+      if (result !== undefined) {
+        return result
+      }
+      if (state.missing === undefined || state.missing in defaulted) {
+        return undefined
+      }
+      defaulted[state.missing] = ''
+    }
+    return undefined
+  }
+
+  function resolveMessage(
+    descriptor: MessageDescriptor, rawValues: MessageValues | undefined, tags: MessageTags<unknown> | undefined
+  ): string | unknown[] {
+    const snapshot = current
+    const id = typeof descriptor?.id === 'string' ? descriptor.id : ''
+    const namespace = namespaceOf(id)
+    const values = cleanValues(rawValues)
     if (namespace !== '' && !disposed) {
       activeNamespaces.add(namespace)
     }
@@ -347,26 +562,18 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
       if (namespace !== '' && !disposed) {
         ensureCatalogue(snapshot, namespace, candidate, lifetime.signal, true)
       }
-      const message = lookup(snapshot, candidate, key)
+      const message = lookup(snapshot, candidate, id)
       if (message !== undefined) {
-        try {
-          return formatMessage(message, frozen, {
-            language: candidate,
-            number: (value) => formatNumber(snapshot, value),
-            lenient: false
-          })
-        } catch (error) {
-          if (error instanceof MessageSyntaxError || error instanceof MissingArgumentError) {
-            report(snapshot, { namespace, key, locale: candidate, reason: 'malformed' })
-          } else {
-            throw error
-          }
+        const result = tryCandidate(snapshot, candidate, id, message, values, tags)
+        if (result !== undefined) {
+          return result
         }
+        report(snapshot, { namespace, key: id, locale: candidate, reason: 'malformed' })
       }
       if (candidate === snapshot.candidates[0] && baseLanguage(candidate) !== 'en') {
         const entry = catalogues.get(`${namespace}\u0000${candidate}`)
         if (snapshot.overrides.get(candidate) !== undefined || (entry !== undefined && entry.state === 'ready')) {
-          report(snapshot, { namespace, key, locale: candidate, reason: 'missing' })
+          report(snapshot, { namespace, key: id, locale: candidate, reason: 'missing' })
         }
       }
       if (candidate === 'en') {
@@ -374,16 +581,45 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
       }
     }
     // bundled English source
-    try {
-      return formatMessage(english, frozen, {
-        language: 'en',
-        number: (value) => formatNumber(snapshot, value),
-        lenient: true
-      })
-    } catch {
-      report(snapshot, { namespace, key, locale: 'en', reason: 'malformed' })
+    const english = formatEnglish(snapshot, descriptor, values, tags)
+    if (english !== undefined) {
       return english
     }
+    report(snapshot, { namespace, key: id, locale: 'en', reason: 'malformed' })
+    return typeof descriptor?.defaultMessage === 'string' || Array.isArray(descriptor?.defaultMessage)
+      ? sourceText(descriptor.defaultMessage)
+      : ''
+  }
+
+  function formatText(descriptor: MessageDescriptor, values?: MessageValues): string {
+    const result = resolveMessage(descriptor, values, undefined)
+    return typeof result === 'string' ? result : result.filter((part) => typeof part === 'string').join('')
+  }
+
+  function formatRich(
+    descriptor: MessageDescriptor, values: MessageValues | undefined, tags: MessageTags<unknown>
+  ): unknown[] {
+    const result = resolveMessage(descriptor, values, typeof tags === 'object' && tags !== null ? tags : {})
+    return typeof result === 'string' ? [result] : result
+  }
+
+  function formatList(
+    items: readonly string[], options?: { style?: 'long' | 'short' | 'narrow'; type?: 'conjunction' | 'disjunction' | 'unit' }
+  ): string {
+    const snapshot = current
+    return engineFor(snapshot, snapshot.formatLocale).intl.formatList(
+      Array.isArray(items) ? items.filter((item) => typeof item === 'string') : [], options
+    )
+  }
+
+  function formatRelativeTime(
+    value: number, unit: Intl.RelativeTimeFormatUnit, options?: { numeric?: 'always' | 'auto'; style?: 'long' | 'short' | 'narrow' }
+  ): string {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return ''
+    }
+    const snapshot = current
+    return engineFor(snapshot, snapshot.formatLocale).intl.formatRelativeTime(value, unit, options)
   }
 
   function formatDate(value: string | number | Date): string {
@@ -487,7 +723,10 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
     get language() { return current.language },
     get direction() { return current.direction },
     get timeZone() { return current.timeZone },
-    t: translate,
+    formatMessage: formatText,
+    formatRich: formatRich as LocaleContext['formatRich'],
+    list: formatList,
+    relativeTime: formatRelativeTime,
     date: formatDate,
     number: formatPlainNumber,
     subscribe(listener: () => void): () => void {

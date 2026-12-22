@@ -1,6 +1,11 @@
 import { css, LitElement } from 'lit';
 import { describe, expect, it } from 'vitest';
+import { defineMessages } from '@vertique/ui-core';
 import { sharedStyles, withUiContext } from '../../main/ts/index.js';
+
+const probeMessages = defineMessages({
+  title: { id: 'probe.title', defaultMessage: '{count, plural, one {# task} other {# tasks}}', description: 'Probe heading' }
+});
 
 const UiElement = withUiContext(LitElement, host => host.requestUpdate());
 
@@ -17,7 +22,7 @@ class Probe extends UiElement {
   }
 
   protected override onContextChanged(): void {
-    void this.t('probe.title', '{count} tasks', { count: 2 });
+    void this.formatMessage(probeMessages.title, { count: 2 });
   }
 
   protected override onInvalidated(key: string): void {

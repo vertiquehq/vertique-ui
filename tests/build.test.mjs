@@ -25,7 +25,9 @@ async function installBuilder(root) {
   const pkg = await json(join(root, 'node_modules/@vertique/ui-build/package.json'))
   assert.equal(pkg.name, '@vertique/ui-build')
   assert.equal(pkg.version, '0.1.0')
-  assert.deepEqual(pkg.dependencies, { typescript: '6.0.3', vite: '8.4.4' })
+  assert.deepEqual(pkg.dependencies, {
+    '@formatjs/cli': '6.24.7', '@formatjs/ts-transformer': '4.5.3', typescript: '6.0.3', vite: '8.4.4',
+  })
   assert.deepEqual({ ...pkg.peerDependencies, ...pkg.optionalDependencies }, {})
 
   // Resolve the public entry from the isolated project, outside the workspace.
@@ -247,4 +249,55 @@ test('an event map must be exported from the element entry, and a type alias wor
   await alias.run()
   const [element] = (await json(join(alias.dir, 'dist/custom-elements.json'))).modules[0].declarations
   assert.deepEqual(element.events.map(event => event.name), ['sample-change', 'sample-reset'])
+})
+
+// ---- messages -------------------------------------------------------------------------------------------------
+
+const messageTools = await import('../packages/vertique-ui-build/messages.mjs')
+const workspaceRoot = join(import.meta.dirname, '..')
+
+test('every built-in message has an id, English text and a description, and the catalogue matches the source', async () => {
+  const { readPackages } = await import('../packages/vertique-ui-build/index.mjs')
+  const packages = readPackages(workspaceRoot, { scope: '@vertique', npmOnly: ['ui-testing'] })
+  let total = 0
+  for (const { slug, dir } of packages.values()) {
+    const { messages, problems } = messageTools.collectMessages(dir)
+    assert.deepEqual(problems, [], slug)
+    const catalogue = messageTools.extractCatalogue(dir)
+    assert.deepEqual(Object.keys(catalogue).sort(), [...messages.keys()].sort(), slug + ': extract and collect disagree')
+    total += messages.size
+    // Built-in messages ship precompiled: no English text is left to parse at run time.
+    const built = join(dir, 'dist/index.js')
+    if (messages.size && existsSync(built)) {
+      const code = await readFile(built, 'utf8')
+      assert.doesNotMatch(code, /defaultMessage:\s*["'`]/, slug + ': an English default message is still a string in dist')
+    }
+  }
+  assert.ok(total > 100, 'expected the built-in messages of every package')
+})
+
+test('the message check rejects a missing description, a duplicate id and an unknown placeholder', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ui-messages-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await mkdir(join(dir, 'src/main/ts'), { recursive: true })
+  await writeFile(join(dir, 'src/main/ts/a.ts'), `
+    import { defineMessages } from '@vertique/ui-core'
+    export const a = defineMessages({
+      title: { id: 'x.title', defaultMessage: 'Title' },
+      open: { id: 'x.open', defaultMessage: 'Open {count} for {name}', description: 'Open button' }
+    })`)
+  await writeFile(join(dir, 'src/main/ts/b.ts'), `
+    import { defineMessages } from '@vertique/ui-core'
+    export const b = defineMessages({
+      open: { id: 'x.open', defaultMessage: 'Open {count}', description: 'Open button' }
+    })`)
+  const { messages, problems } = messageTools.collectMessages(dir)
+  assert.equal(messages.size, 2)
+  assert.ok(problems.some(problem => /x\.title needs a description/.test(problem)), problems.join('\n'))
+  assert.ok(problems.some(problem => /x\.open is also declared/.test(problem)), problems.join('\n'))
+
+  const english = { 'x.open': { defaultMessage: 'Open {count} for {name}' } }
+  assert.deepEqual(messageTools.verifyTranslations(english, { fi: { 'x.open': 'Avaa {count} kohteelle {name}' } }), [])
+  assert.ok(messageTools.verifyTranslations(english, { fi: { 'x.open': 'Avaa {count} ja {extra}' } }).length > 0)
+  assert.ok(messageTools.verifyTranslations(english, { fi: { 'x.open': 'Avaa {count' } }).length > 0)
 })

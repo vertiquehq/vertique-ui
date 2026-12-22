@@ -7,7 +7,7 @@ class CorePackTest {
 
     @Test
     void packIsIntactAndComposesWithItsRequirements() throws IOException {
-        UiPackChecks.assertIntact("ui-core", "index.js", "transport.js", "runtime-lit.js");
+        UiPackChecks.assertIntact("ui-core", "index.js", "transport.js", "runtime-lit.js", "runtime-formatjs-intl.js");
     }
 
     @Test

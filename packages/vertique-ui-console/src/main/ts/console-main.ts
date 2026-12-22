@@ -3,7 +3,7 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { repeat } from 'lit/directives/repeat.js'
-import type { ViewDescriptor } from '@vertique/ui-core'
+import type { FormatMessage, ViewDescriptor } from '@vertique/ui-core'
 import { icon } from '@vertique/ui-components'
 import { shortcutLabel } from './keyboard.js'
 import type { MountStatus } from './mount-controller.js'
@@ -13,10 +13,11 @@ import { visibleSavedViews } from './saved-views.js'
 import type { SavedState } from './saved-views-controller.js'
 import type { ConsoleElementEventMap, ConsoleOverviewCard, ConsoleSavedView } from './types.js'
 import { OVERVIEW_ID, groupViews, type Selection } from './views.js'
+import { consoleMessages } from './messages.js'
 
 /** What the main region reads from the console and the actions it may ask for. */
 export interface MainView {
-  t(key: string, english: string, args?: Record<string, string | number>): string
+  formatMessage: FormatMessage
   formatNumber(n: number): string
   date(value?: string | number | Date | null): string
   can(action: string): boolean
@@ -39,14 +40,14 @@ export interface MainView {
 }
 
 export function renderState(view: MainView): TemplateResult | typeof nothing {
-  const { t } = view
+  const { formatMessage } = view
   if (!view.live) {
     return html`<div class="state" role="status">
-      <p class="eyebrow"><span class="pulse"></span>${t('console.waiting.eyebrow', 'Waiting')}</p>
-      <h2>${view.sessionEnded ? t('console.ended.title', 'This session has ended') : t('console.waiting.title', 'Waiting for a session')}</h2>
+      <p class="eyebrow"><span class="pulse"></span>${formatMessage(consoleMessages.waitingEyebrow)}</p>
+      <h2>${view.sessionEnded ? formatMessage(consoleMessages.endedTitle) : formatMessage(consoleMessages.waitingTitle)}</h2>
       <p>${view.sessionEnded
-        ? t('console.ended.body', 'Sign in again to continue. Nothing from the previous session is shown.')
-        : t('console.waiting.body', 'Destinations appear once the host provides a session.')}</p>
+        ? formatMessage(consoleMessages.endedBody)
+        : formatMessage(consoleMessages.waitingBody)}</p>
     </div>`
   }
   const selection = view.selection
@@ -54,56 +55,56 @@ export function renderState(view: MainView): TemplateResult | typeof nothing {
   if (selection.kind === 'unavailable') {
     const fallback = view.permitted[0]
     return html`<div class="state">
-      <p class="eyebrow">${t('console.unavailable.eyebrow', 'Not available')}</p>
-      <h2>${t('console.unavailable.title', "This destination isn't available")}</h2>
-      <p>${t('console.unavailable.body', "It may not be installed, or your access may not include it. Nothing was loaded.")}</p>
+      <p class="eyebrow">${formatMessage(consoleMessages.unavailableEyebrow)}</p>
+      <h2>${formatMessage(consoleMessages.unavailableTitle)}</h2>
+      <p>${formatMessage(consoleMessages.unavailableBody)}</p>
       <div class="row-actions">
-        <button class="primary" type="button" @click=${() => view.navigate(fallback?.id ?? OVERVIEW_ID)}>${fallback ? t('console.go', 'Go to {name}', { name: fallback.label }) : t('console.go', 'Go to {name}', { name: t('console.overview', 'Overview') })}</button>
+        <button class="primary" type="button" @click=${() => view.navigate(fallback?.id ?? OVERVIEW_ID)}>${fallback ? formatMessage(consoleMessages.go, { name: fallback.label }) : formatMessage(consoleMessages.go, { name: formatMessage(consoleMessages.overview) })}</button>
       </div>
     </div>`
   }
   if (view.status === 'failed') {
     return html`<div class="state" role="alert">
-      <p class="eyebrow">${t('console.failed.eyebrow', 'Something went wrong')}</p>
-      <h2>${t('console.failed.title', "This view couldn't be loaded")}</h2>
-      <p>${t('console.failed.body', 'Try again. If it keeps happening, contact your administrator.')}</p>
-      <div class="row-actions"><button class="primary" type="button" @click=${() => view.retry()}>${t('console.retry', 'Try again')}</button></div>
+      <p class="eyebrow">${formatMessage(consoleMessages.failedEyebrow)}</p>
+      <h2>${formatMessage(consoleMessages.failedTitle)}</h2>
+      <p>${formatMessage(consoleMessages.failedBody)}</p>
+      <div class="row-actions"><button class="primary" type="button" @click=${() => view.retry()}>${formatMessage(consoleMessages.retry)}</button></div>
     </div>`
   }
   if (view.status === 'loading') {
     return html`<div class="state" role="status" aria-busy="true">
-      <p class="eyebrow"><span class="pulse"></span>${t('console.loading.eyebrow', 'Loading')}</p>
-      <h2>${t('console.loading.title', 'Loading {name}', { name: selection.view.label })}</h2>
+      <p class="eyebrow"><span class="pulse"></span>${formatMessage(consoleMessages.loadingEyebrow)}</p>
+      <h2>${formatMessage(consoleMessages.loadingTitle, { name: selection.view.label })}</h2>
     </div>`
   }
   return nothing
 }
 
 export function renderOverview(view: MainView): TemplateResult {
-  const { t } = view
+  const { formatMessage } = view
   const cards = visibleCards(view.overview, view.permittedIds, (action) => view.can(action))
   const saved = visibleSavedViews(view.saved, view.permittedIds)
   const shortcut = view.shortcuts ? shortcutLabel(typeof navigator === 'undefined' ? undefined : navigator.platform) : ''
   return html`<section class="overview" aria-labelledby="overview-title">
     <div class="overview-head">
       <div>
-        <p class="eyebrow">${view.workspace || t('console.product', 'Console')}</p>
-        <h2 id="overview-title">${t('console.overview', 'Overview')}</h2>
+        <p class="eyebrow">${view.workspace || formatMessage(consoleMessages.product)}</p>
+        <h2 id="overview-title">${formatMessage(consoleMessages.overview)}</h2>
       </div>
       <div class="row-actions">
-        <button class="search-button" type="button" @click=${() => view.openSearch()}>${icon('search')}<span>${t('console.search.open', 'Search destinations and commands')}</span>${shortcut ? html`<kbd>${shortcut}</kbd>` : nothing}</button>
+        <button class="search-button" type="button" @click=${() => view.openSearch()}>${icon('search')}<span>${formatMessage(consoleMessages.searchOpen)}</span>${shortcut ? html`<kbd>${shortcut}</kbd>` : nothing}</button>
       </div>
     </div>
     <section class="section" aria-labelledby="ov-figures">
-      <h3 id="ov-figures">${t('console.overview.figures', 'Queues and activity')}</h3>
+      <h3 id="ov-figures">${formatMessage(consoleMessages.overviewFigures)}</h3>
       ${cards.length === 0
-        ? html`<p class="small-note">${t('console.overview.noFigures', 'No summary figures were provided. Open a destination from the navigation, or search to jump to one.')}</p>`
+        ? html`<p class="small-note">${formatMessage(consoleMessages.overviewNoFigures)}</p>`
         : html`<ul class="tiles">${repeat(cards, (card) => card.id, (card) => renderCard(view, card))}</ul>`}
     </section>
     <section class="section" aria-labelledby="ov-destinations">
-      <h3 id="ov-destinations">${t('console.overview.destinations', 'Destinations')}</h3>
+      <h3 id="ov-destinations">${formatMessage(consoleMessages.overviewDestinations)}</h3>
       ${view.permitted.length === 0
-        ? html`<p class="small-note">${t('console.overview.noDestinations', 'No destinations are available for this session.')}</p>`
+        ? html`<p class="small-note">${formatMessage(consoleMessages.overviewNoDestinations)}</p>`
         : html`<div class="dest-groups">${groupViews(view.permitted).map((group) => html`<div class="dest-group">
             ${group.group ? html`<h4>${group.group}</h4>` : nothing}
             <ul>${group.views.map((item) => html`<li>
@@ -112,23 +113,23 @@ export function renderOverview(view: MainView): TemplateResult {
           </div>`)}</div>`}
     </section>
     <section class="section" aria-labelledby="ov-saved">
-      <h3 id="ov-saved">${t('console.saved', 'Saved views')}</h3>
+      <h3 id="ov-saved">${formatMessage(consoleMessages.saved)}</h3>
       ${view.savedState === 'unavailable'
-        ? html`<p class="small-note" role="status">${t('console.saved.unavailable', 'Saved views are unavailable right now.')}</p>`
+        ? html`<p class="small-note" role="status">${formatMessage(consoleMessages.savedUnavailable)}</p>`
         : saved.length === 0
-          ? html`<p class="small-note">${t('console.saved.none', 'None yet. Open a destination, then use Save current view in search. A saved view remembers the destination and its filters only.')}</p>`
+          ? html`<p class="small-note">${formatMessage(consoleMessages.savedNone)}</p>`
           : html`<ul class="chips">${saved.map((item) => html`<li class="chip">
               <button class="chip-link" type="button" @click=${() => view.navigate(item.view, sanitizeParams(item.params))}>${icon('funnel')}<span>${item.label}</span></button>
-              <button class="chip-remove" type="button" aria-label=${t('console.remove.aria', 'Remove saved view {name}', { name: item.label })} @click=${() => view.removeSaved(item)}>${icon('x')}<span class="vh">${t('console.remove.confirm', 'Remove')}</span></button>
+              <button class="chip-remove" type="button" aria-label=${formatMessage(consoleMessages.removeAria, { name: item.label })} @click=${() => view.removeSaved(item)}>${icon('x')}<span class="vh">${formatMessage(consoleMessages.removeConfirm)}</span></button>
             </li>`)}</ul>`}
     </section>
   </section>`
 }
 
 export function renderCard(view: MainView, card: ConsoleOverviewCard): TemplateResult {
-  const { t } = view
+  const { formatMessage } = view
   const kind = describeFigure(card)
-  const figure = figureText(kind, t, (n) => view.formatNumber(n))
+  const figure = figureText(kind, formatMessage, (n) => view.formatNumber(n))
   const stamp = freshness(card.asOf)
   const target = card.view
   const symbol = view.permitted.find((item) => item.id === target)?.icon ?? 'activity'
@@ -140,13 +141,13 @@ export function renderCard(view: MainView, card: ConsoleOverviewCard): TemplateR
       <span class="tile-icon">${icon(symbol)}</span>
       ${label}
       ${card.refreshable && card.status !== 'loading'
-        ? html`<button class="tile-refresh" type="button" aria-label=${t('console.refresh.aria', 'Refresh {name}', { name: card.label })} @click=${() => view.fire('vertique-overview-refresh', { id: card.id })}>${icon('refresh-cw')}<span class="vh">${t('console.refresh', 'Refresh')}</span></button>`
+        ? html`<button class="tile-refresh" type="button" aria-label=${formatMessage(consoleMessages.refreshAria, { name: card.label })} @click=${() => view.fire('vertique-overview-refresh', { id: card.id })}>${icon('refresh-cw')}<span class="vh">${formatMessage(consoleMessages.refresh)}</span></button>`
         : nothing}
     </div>
     <div class="figure"><strong>${figure.value}</strong><span>${figure.basis}</span></div>
     ${card.note ? html`<p class="note">${card.note}</p>` : nothing}
     <div class="tile-foot">
-      <span class="fresh">${icon('clock')}${stamp === undefined ? t('console.fresh.unknown', 'Update time unknown') : t('console.fresh.at', 'Updated {time}', { time: view.date(stamp) })}</span>
+      <span class="fresh">${icon('clock')}${stamp === undefined ? formatMessage(consoleMessages.freshUnknown) : formatMessage(consoleMessages.freshAt, { time: view.date(stamp) })}</span>
       ${target ? html`<span class="tile-go">${icon('arrow-right')}</span>` : nothing}
     </div>
   </li>`
