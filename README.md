@@ -68,3 +68,12 @@ Run `pnpm test:portability` for the same strict declaration check used by CI. It
 ## Status
 
 Alpha, version `0.1.0`. The packages are not yet published; build them from this repository.
+
+## License
+
+Vertique UI is available under the [MIT License](LICENSE), including the components, developer tools, guides and examples.
+Keep the copyright and permission notice when redistributing copies or substantial portions.
+
+Third-party code retains its own terms. See the bundled notices for [Lit](packages/vertique-ui-core/NOTICE),
+[Lucide](packages/vertique-ui-design/NOTICE), [FormatJS](packages/vertique-ui-i18n/NOTICE) and
+[TanStack](packages/vertique-ui-table/NOTICE). The Maven Wrapper scripts use the [Apache License 2.0](LICENSES/Apache-2.0.txt).

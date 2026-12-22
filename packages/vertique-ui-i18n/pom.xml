@@ -41,15 +41,6 @@
     </dependencies>
 
     <build>
-        <resources>
-            <resource>
-                <directory>src/main/resources</directory>
-            </resource>
-            <!-- Prebuilt by the frontend build before Maven runs. The module never builds or generates it. -->
-            <resource>
-                <directory>dist-java</directory>
-            </resource>
-        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

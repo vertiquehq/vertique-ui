@@ -12,6 +12,14 @@
     <name>Vertique UI</name>
     <description>Parent and reactor of the Vertique UI asset packs: prebuilt browser modules served from the class path by Java applications</description>
 
+    <licenses>
+        <license>
+            <name>MIT</name>
+            <url>https://opensource.org/license/mit</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
     <modules>
         <module>packages/vertique-ui-core</module>
         <module>packages/vertique-ui-i18n</module>
@@ -50,6 +58,29 @@
     </dependencyManagement>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Prebuilt by the frontend build before Maven runs. The module never builds or generates it. -->
+            <resource>
+                <directory>dist-java</directory>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../..</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+        </resources>
         <pluginManagement>
             <plugins>
                 <plugin>

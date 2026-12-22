@@ -1,4 +1,5 @@
 // A mechanical check before the human disclosure review. Nothing is uploaded here.
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -21,6 +22,23 @@ const scan = (name, source) => {
 function command(binary, args) {
   return execFileSync(binary, args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 }
+const license = await readFile(join(root, 'LICENSE'), 'utf8')
+assert.ok(license.startsWith('MIT License\n') && license.includes('Permission is hereby granted'), 'Expected the MIT license')
+const parent = await readFile(join(root, 'pom.xml'), 'utf8')
+assert.match(parent, /<licenses>\s*<license>\s*<name>MIT<\/name>/)
+const bundled = new Set(['ui-core', 'ui-design', 'ui-table', 'ui-i18n'])
+
+function checkArchive(path, notice) {
+  const npm = path.endsWith('.tgz')
+  const entry = name => npm
+    ? command('tar', ['-xOzf', path, 'package/' + name])
+    : command('unzip', ['-p', path, 'META-INF/' + name])
+  if (npm) assert.equal(JSON.parse(entry('package.json')).license, 'MIT', path)
+  assert.equal(entry('LICENSE'), license, path + ': missing or stale MIT license')
+  if (notice) assert.equal(entry('NOTICE'), notice, path + ': missing or stale third-party notice')
+  scan(path, npm ? command('tar', ['-xOzf', path]) : command('unzip', ['-p', path]))
+}
+
 async function inspect(dir) {
   const files = await readdir(join(root, dir), { recursive: true, withFileTypes: true })
   if (!files.some(f => f.isFile())) throw Error('Empty build: ' + dir)
@@ -45,12 +63,13 @@ for (const { pkg, dir, slug, npmOnly } of packages.values()) {
   const base = 'vertique-' + slug + '-' + pkg.version
   const jar = join(dir, 'target', base + '.jar')
   const archive = join(root, 'tests/target/tarballs', base + '.tgz')
-  if (!npmOnly) scan(jar, command('unzip', ['-p', jar]))
-  scan(archive, command('tar', ['-xOzf', archive]))
-  if (slug === 'ui-core') scan('test support', command('unzip', ['-p', join(dir, 'target', base + '-tests.jar')]))
+  const notice = bundled.has(slug) ? await readFile(join(dir, 'NOTICE'), 'utf8') : undefined
+  if (bundled.has(slug)) assert.ok(notice.trim(), slug + ': empty notice')
+  if (!npmOnly) checkArchive(jar, notice)
+  checkArchive(archive, notice)
+  if (slug === 'ui-core') checkArchive(join(dir, 'target', base + '-tests.jar'))
 }
-const builderArchive = join(root, 'tests/target/tarballs', 'vertique-ui-build-' + builder.version + '.tgz')
-scan(builderArchive, command('tar', ['-xOzf', builderArchive]))
+checkArchive(join(root, 'tests/target/tarballs', 'vertique-ui-build-' + builder.version + '.tgz'))
 await inspect('catalogue/storybook-static')
 await inspect('examples/standalone/dist')
 console.log('Checked source, npm and Java archives, catalogue and example. Negative control rejected.')

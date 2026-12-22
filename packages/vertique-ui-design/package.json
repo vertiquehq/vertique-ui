@@ -1,12 +1,14 @@
 {
   "name": "@vertique/ui-design",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "sideEffects": [
     "**/*.css"
   ],
   "files": [
+    "NOTICE",
     "dist"
   ],
   "exports": {
