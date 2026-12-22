@@ -10,6 +10,7 @@ The language, direction and time zone belong to the context's `LocaleContext`, o
 - **Formats follow the language.** Numbers and dates use `Intl` with the language you choose, in the time zone you choose.
 - **Direction follows the language** unless you set it. Layouts use logical properties, so right-to-left mirrors without a second stylesheet.
 - **Pseudo (about 40% longer text)** uses `pseudo` from `@vertique/ui-testing` to accent and lengthen English labels. Look for clipped text and untranslated labels. Placeholders stay intact.
-- **Supply catalogues with `load(namespace, language, signal)`**, or short overrides with `overrides`. A namespace is the first dotted segment of a message key, for example `table` in `table.filters.apply`.
+- **Messages are ICU MessageFormat**, declared with `defineMessages` and formatted by FormatJS inside the packages. Plurals, selects, ordinals, number and date styles and named formats all work in every pack.
+- **Supply catalogues with `load(namespace, language, signal)`**, or short overrides with `overrides`, as text or precompiled with `formatjs compile --ast`. A namespace is the first dotted segment of a message id, for example `table` in `table.filters.apply`.
 
 The example application's language control changes the formats and the direction. Its messages stay in English because it loads no catalogue.

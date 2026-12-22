@@ -113,7 +113,7 @@ defineElement('shop-label-editor', LabelEditor)
 
 The binding belongs to one element. Read the latest properties inside `input()`. Keep registry and renderer objects stable between reads.
 Extra properties have no attributes. Assign the schema and item as properties before mounting.
-The optional `message` hook maps each key and its English fallback before translation.
+The optional `message(descriptor)` hook receives each built-in message descriptor and may return another one, for example to reword a heading; keep the id and the catalogues still translate it. Return nothing to keep the built-in message.
 Use `rendererFailureDetail` to identify a failed custom renderer without disclosing field values.
 For read-only content, adopt `formStyles()` after the shared component sheets and reuse the field widgets in display mode.
 

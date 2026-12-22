@@ -72,18 +72,99 @@ revoked. `context.begin(key)` and `context.end(key)` hold one command per resour
 ```ts
 import { createLocaleContext, createUiContext } from '@vertique/ui-core'
 
-const locale = createLocaleContext({ languages: ['fi-FI', 'en'], timeZone: 'Europe/Helsinki' })
+const locale = createLocaleContext({
+  languages: ['fi-FI', 'en'],
+  timeZone: 'Europe/Helsinki',
+  load: (namespace, language, signal) => fetchCatalogue(namespace, language, signal)   // optional
+})
 const context = createUiContext({ request, capabilities, locale })   // you own `locale`; dispose it yourself
 
 await locale.update({ languages: ['ar', 'en'], formatLocale: 'ar-EG' })   // elements redraw in place; direction follows
 ```
 
 - **English is the source text and the fallback.** A message without a translation shows English and the element stays usable.
+- **Messages are ICU MessageFormat**, formatted by [FormatJS](https://formatjs.github.io/) inside `@vertique/ui-core`. You need no
+  FormatJS of your own, but a host that already uses it can share its catalogues.
 - **Catalogues** are supplied with `load(namespace, language, signal)`, or short `overrides` keyed by language tag. A namespace is the
-  first dotted segment of a key: `table` in `table.filters.apply`.
-- **Formats** (`locale.number`, `locale.date`) use `Intl` in the zone you choose. Pass an invalid zone and you get an error, not a
-  silent default.
+  first dotted segment of a message id: `table` in `table.filters.apply`.
+- **Formats** (`locale.number`, `locale.date`, `locale.list`, `locale.relativeTime`) use `Intl` in the zone you choose. Pass an
+  invalid zone and you get an error, not a silent default.
 - **Direction** follows the language unless you set it. Elements use logical properties, so right-to-left needs no second stylesheet.
+
+### Write your own messages
+
+Declare each message once at module level with `defineMessages`, then format it from an element or from the locale:
+
+```ts
+import { defineMessages } from '@vertique/ui-core'
+
+export const messages = defineMessages({
+  approved: {
+    id: 'shop.approved',
+    defaultMessage: '{count, plural, one {# return approved} other {# returns approved}} for {customer}',
+    description: 'Notice after approving returns. {count} is how many, {customer} the customer name.'
+  },
+  total: { id: 'shop.total', defaultMessage: 'Total {amount, number, price}', description: 'Order total. {amount} is a number in euros.' },
+  due: { id: 'shop.due', defaultMessage: 'Due {when, date, short}', description: 'Due date. {when} is a date.' },
+  terms: { id: 'shop.terms', defaultMessage: 'Read the <link>terms</link>', description: '<link> wraps the words that open the terms page.' }
+})
+
+this.formatMessage(messages.approved, { count: 2, customer: 'Ana' })      // in an element
+locale.formatMessage(messages.total, { amount: 1234.5 })                  // anywhere
+```
+
+- A bare `{count}` prints the number as is, without digit grouping. Write `{count, number}`, or a `plural`, where grouping matters.
+- **Named formats** are set once on the locale and chosen by name in the message:
+
+  ```ts
+  createLocaleContext({
+    languages: ['fi-FI', 'en'],
+    formats: { number: { price: { style: 'currency', currency: 'EUR' } } }   // {amount, number, price}
+  })
+  ```
+
+  Dates and times use the context's time zone. `{when, date, short}` and skeletons such as `{when, date, ::yMMMd}` both follow it.
+- **Rich text.** `formatMessage` shows `<link>terms</link>` as text. `formatRich` calls your tag functions instead and returns text
+  and results in order. The functions return what your view needs; the packages never see your template type:
+
+  ```ts
+  const parts = locale.formatRich(messages.terms, {}, { link: chunks => anchor(chunks.join('')) })
+  element.replaceChildren(...parts)    // strings and the anchors your function made
+  ```
+
+### Extract, translate and ship
+
+Use the FormatJS tools; they read `defineMessages` calls from your sources:
+
+```sh
+pnpm add -D @formatjs/cli
+pnpm exec formatjs extract 'src/**/*.ts' --format simple --out-file lang/en.json       # id → English text
+# translators return lang/fi.json in the same shape: { "shop.approved": "…" }
+pnpm exec formatjs verify --source-locale en --missing-keys --extra-keys --structural-equality lang/en.json lang/fi.json
+pnpm exec formatjs compile lang/fi.json --format simple --out-file public/lang/fi.json          # text pack
+pnpm exec formatjs compile lang/fi.json --format simple --ast --out-file public/lang/fi.ast.json  # precompiled pack
+```
+
+`verify` fails on a missing id, an extra id, an unknown placeholder or a malformed message. A pack is a plain object from message id to
+text, or to the precompiled message that `--ast` writes. Return it from `load`, or pass it in `overrides`. A text pack is parsed when
+a message is first used. Precompile it when you ship many messages to many users.
+
+```ts
+const locale = createLocaleContext({
+  languages: ['fi-FI', 'en'],
+  load: async (namespace, language, signal) => {
+    const response = await fetch(`/lang/${language}.ast.json`, { signal })
+    return response.ok ? await response.json() : undefined
+  }
+})
+```
+
+A message that cannot be parsed, or needs a value the caller did not give, is reported as `malformed` to `onDiagnostic` and the next
+language, and finally the English text, is used. The result is never empty and never a raw id. Diagnostics carry only the namespace,
+the id and the language.
+
+The built-in messages of the packages are extracted the same way during their build (`dist/messages.en.json` in each package) and
+ship precompiled, so they cost no parsing in the browser.
 
 The example's *Language* control changes formats and direction; its messages stay English because it loads no catalogue. In the
 [catalogue](../../catalogue/README.md), the toolbar does the same for every story.

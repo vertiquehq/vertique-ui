@@ -15,7 +15,18 @@ connects, releases everything when it leaves or when the context is replaced or 
 the language changes, and keeps `lang` and `dir` on the host. No rendering library is required.
 
 ```ts
+import { defineMessages } from '@vertique/ui-core'
 import { sharedStyles, withUiContext } from '@vertique/ui-components'
+
+// Declared once at module level: the id, the English text and a note for translators.
+const messages = defineMessages({
+  title: { id: 'hello.title', defaultMessage: 'Hello, shop', description: 'Heading of the hello view' },
+  can: {
+    id: 'hello.can',
+    defaultMessage: 'Can approve returns: {answer}',
+    description: 'Shows whether the user may approve returns. {answer} is "yes" or "no".'
+  }
+})
 
 class HelloShop extends withUiContext(HTMLElement) {
   readonly #shadow = this.attachShadow({ mode: 'open' })
@@ -35,16 +46,16 @@ class HelloShop extends withUiContext(HTMLElement) {
     const view = document.createElement('section')
     view.className = 'view'
     const title = document.createElement('h2')
-    title.textContent = this.t('hello.title', 'Hello, shop')
+    title.textContent = this.formatMessage(messages.title)
     const answer = document.createElement('p')
-    answer.textContent = this.t('hello.can', 'Can approve returns: {answer}', { answer: this.can('shop.returns.approve') ? 'yes' : 'no' })
+    answer.textContent = this.formatMessage(messages.can, { answer: this.can('shop.returns.approve') ? 'yes' : 'no' })
     view.append(title, answer)
     this.#shadow.replaceChildren(view)       // one call replaces the old drawing; nothing is left to clean up
   }
 }
 ```
 
-- `this.t(key, english, args)` translates. The English text is both the source and the fallback.
+- `this.formatMessage(descriptor, values)` formats an [ICU message](../use/3-session-access-language.md#language-direction-and-time-zone) declared with `defineMessages`. The English text is both the source and the fallback.
 - `this.can(action)` is the one permission check. It answers `false` once the context is disposed.
 - `this.emit(name, detail)` raises a bubbling, composed event. Raise events for a person's **intent** only, never for a property you were given.
 - Override `onContextChanged()`, `onInvalidated(key)` and `onDisconnect()` for the lifecycle. Do not add your own `connectedCallback` listeners.
