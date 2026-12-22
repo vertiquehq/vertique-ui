@@ -10,12 +10,11 @@
 
 import { html, nothing, render } from 'lit'
 import { createLocaleContext, createUiContext } from '@vertique/ui-core'
-import type { DisposableLocaleContext, LocaleContext, LocaleOptions, MessageDescriptor, UiContext } from '@vertique/ui-core'
+import type { DisposableLocaleContext, LocaleContext, LocaleOptions, UiContext } from '@vertique/ui-core'
 import type { RawRequest, RawResponse, RequestHandler } from '@vertique/ui-core/transport'
 import { createShopServer, ROLES } from '../../examples/standalone/src/shop.js'
 import type { Role, ShopServer } from '../../examples/standalone/src/shop.js'
-import { pseudo } from '@vertique/ui-testing'
-import { choiceOf } from './locale.js'
+import { choiceOf, stretch } from './locale.js'
 
 export interface Globals {
   theme?: string
@@ -104,13 +103,6 @@ function createStageLocale(initial: Globals): StageLocale {
       listeners.forEach(listener => listener())
     }
   }
-}
-
-/** The pseudo language stretches the English source; a precompiled source is left as it is. */
-function stretch(descriptor: MessageDescriptor, stretched: boolean): MessageDescriptor {
-  return stretched && typeof descriptor.defaultMessage === 'string'
-    ? { ...descriptor, defaultMessage: pseudo(descriptor.defaultMessage) }
-    : descriptor
 }
 
 function brief(value: unknown): string {

@@ -61,6 +61,16 @@ The build derives typed metadata from each element's public declarations. No opt
 
 Only `./react`, `./vue` and `./svelte` are recognised, each with exactly a `types` target. A package that does not declare one gets no file. Declaring one in a package without elements, or whose entry does not export the element interface, fails the build. The generated file is a module that imports only types from the package entry and augments its own framework (`react`, `vue` or `svelte/elements`). The main entry never imports it, and the portability check allows framework imports in these files only.
 
+### Messages
+
+Declare a package's built-in messages with `defineMessages` or `defineMessage` from `@vertique/ui-core`, each with an `id`, an English `defaultMessage` and a `description` for translators. The build then:
+
+- fails when a message lacks an id, English text or description, or when one id is declared twice with different text or description;
+- replaces each English default by its parsed form in `dist/` and the Java assets, so nothing is parsed in the browser (the `precompileMessages` Vite plugin does this for every source file that declares messages);
+- writes the English source catalogue, extracted with `formatjs extract`, to `dist/messages.en.json`.
+
+`collectMessages(dir)`, `extractCatalogue(dir)` and `verifyTranslations(english, translations)` are exported for release checks. `verifyTranslations` runs `formatjs verify` and reports an unknown or missing placeholder, an extra id or a malformed message. The builder depends on `@formatjs/cli` and `@formatjs/ts-transformer` for this. A package that imports `@formatjs/intl` gets it linked as the shared `runtime-formatjs-intl.js` in the Java assets, as Lit is.
+
 Run `pnpm test:consumer` in the foundation repository to exercise the [packed builder in a standalone project](../../tests/build.test.mjs).
 
 ## Check packed declarations

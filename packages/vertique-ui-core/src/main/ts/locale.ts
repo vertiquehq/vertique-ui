@@ -2,7 +2,9 @@
 // No global state, no DOM access, no host document mutation.
 
 import { createFormatters, createIntl, createIntlCache, IntlErrorCode } from '@formatjs/intl'
-import type { LocaleMessage, MessageDescriptor, MessageTags, MessageValues, PrecompiledMessage } from './message.js'
+import type {
+  LocaleMessage, MessageDescriptor, MessageTags, MessageValues, PrecompiledMessage, TagFunction
+} from './message.js'
 import {
   baseLanguage, browserLanguages, canonicalLanguages, directionOf, lookupCandidates, runtimeTimeZone,
   validTimeZone
@@ -242,6 +244,7 @@ interface CallState {
 type Values = Record<string, unknown>
 
 const MISSING_VALUE = /context variable "([^"]+)" was not provided/
+const INHERITED_NAMES = Object.getOwnPropertyNames(Object.prototype)
 const MAX_DEFAULTED_VALUES = 64
 const TAG_NODE = 8
 const NESTED_OPTION_NODES = new Set([5, 6]) // select, plural
@@ -449,7 +452,8 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
               return
             }
             call.failed = true
-            call.missing ??= MISSING_VALUE.exec(String((error as Error).message))?.[1]
+            const text = String((error as Error).message)
+            call.missing ??= MISSING_VALUE.exec(text)?.[1]
           }
         }, snapshot.cache)
       }
@@ -474,36 +478,56 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
     return snapshot.formatters
   }
 
-  /** Formats one message in one language. Returns undefined when FormatJS reports any error. */
+  /** Formats one message in one language. Returns undefined when FormatJS reports any error or yields a foreign value. */
   function attempt(
     snapshot: Resolved, language: string, id: string, message: LocaleMessage, values: Values,
-    tags: MessageTags<unknown> | undefined, state: CallState
+    tags: Record<string, TagFunction<unknown>> | undefined, state: CallState
   ): string | unknown[] | undefined {
     if (message === '') {
       return ''
     }
     const engine = engineFor(snapshot, language)
-    const merged: Values = Object.create(null) as Values
-    if (Array.isArray(message)) {
-      for (const name of tagNamesOf(message)) {
-        merged[name] = textTag(name)
-      }
-    }
-    Object.assign(merged, values)
-    if (tags !== undefined) {
-      for (const name of Object.keys(tags)) {
-        merged[name] = tags[name]
-      }
-    }
+    const produced = new Set<unknown>() // what the host's tag functions returned: the only non-text parts allowed
     const previous = call
     call = state
     engine.messages[id] = message
     try {
+      const merged: Values = Object.create(null) as Values
+      if (Array.isArray(message)) {
+        for (const name of tagNamesOf(message)) {
+          merged[name] = textTag(name)
+        }
+      }
+      Object.assign(merged, values)
+      if (tags !== undefined) {
+        for (const name of Object.keys(tags)) {
+          const tag = tags[name]!
+          merged[name] = (chunks: ReadonlyArray<string | unknown>) => {
+            const out = tag(chunks)
+            for (const part of Array.isArray(out) ? out : [out]) {
+              produced.add(part)
+            }
+            return out
+          }
+        }
+      }
       const result = engine.intl.formatMessage(
         { id }, merged as never,
         { ignoreTag: tags === undefined, formatters: formattersFor(snapshot) } as never
-      ) as string | unknown[]
-      return state.failed ? undefined : result
+      ) as unknown
+      if (state.failed) {
+        return undefined
+      }
+      if (typeof result === 'string') {
+        return result
+      }
+      // An inherited name such as `toString` can reach the result as a function or object: refuse it.
+      const parts: unknown[] = Array.isArray(result) ? result : [result]
+      if (parts.every((part) => typeof part === 'string' || produced.has(part))) {
+        return parts
+      }
+      state.failed = true
+      return undefined
     } catch {
       state.failed = true
       return undefined
@@ -513,37 +537,51 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
     }
   }
 
-  function tryCandidate(
+  /**
+   * Formats a message, supplying what the caller lacks. A tag without a function appears as text. For the English
+   * source only (`lenient`), a missing value renders empty. FormatJS reports a missing tag like a missing value, so
+   * a missing name is first supplied as a tag when tags are in use, and as an empty value if that was the wrong guess.
+   */
+  function format(
     snapshot: Resolved, language: string, id: string, message: LocaleMessage, values: Values,
-    tags: MessageTags<unknown> | undefined
+    tags: MessageTags<unknown> | undefined, lenient: boolean
   ): string | unknown[] | undefined {
-    let result = attempt(snapshot, language, id, message, values, tags, { failed: false })
-    if (result === undefined && tags !== undefined) {
-      // a tag without a function appears as text
-      result = attempt(snapshot, language, id, message, values, undefined, { failed: false })
-    }
-    return result
-  }
-
-  /** The bundled English source: a value it needs but did not get renders empty. It never throws. */
-  function formatEnglish(
-    snapshot: Resolved, descriptor: MessageDescriptor, values: Values, tags: MessageTags<unknown> | undefined
-  ): string | unknown[] | undefined {
-    const english = descriptor.defaultMessage
-    const defaulted: Values = Object.assign(Object.create(null) as Values, values)
-    for (let round = 0; round <= MAX_DEFAULTED_VALUES; round++) {
-      let state: CallState = { failed: false }
-      let result = attempt(snapshot, 'en', descriptor.id, english, defaulted, tags, state)
-      if (result === undefined && tags !== undefined && state.missing === undefined) {
-        result = attempt(snapshot, 'en', descriptor.id, english, defaulted, undefined, state = { failed: false })
+    const supplied: Record<string, TagFunction<unknown>> | undefined = tags === undefined
+      ? undefined : Object.assign(Object.create(null) as Record<string, TagFunction<unknown>>, tags)
+    const given: Values = Object.create(null) as Values
+    if (lenient) {
+      for (const name of INHERITED_NAMES) {
+        given[name] = '' // an inherited name such as `toString` is a missing value like any other
       }
+    }
+    Object.assign(given, values)
+    let guess: string | undefined
+    for (let round = 0; round <= MAX_DEFAULTED_VALUES; round++) {
+      const state: CallState = { failed: false }
+      const result = attempt(snapshot, language, id, message, given, supplied, state)
       if (result !== undefined) {
         return result
       }
-      if (state.missing === undefined || state.missing in defaulted) {
+      const name = state.missing
+      if (guess !== undefined && name === undefined) {
+        delete supplied![guess] // it was a value, not a tag
+        if (!lenient) {
+          return undefined
+        }
+        given[guess] = ''
+        guess = undefined
+      } else if (name !== undefined && !(name in given)) {
+        if (supplied !== undefined && !(name in supplied)) {
+          supplied[name] = textTag(name)
+          guess = name
+        } else if (lenient) {
+          given[name] = ''
+        } else {
+          return undefined
+        }
+      } else {
         return undefined
       }
-      defaulted[state.missing] = ''
     }
     return undefined
   }
@@ -564,7 +602,7 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
       }
       const message = lookup(snapshot, candidate, id)
       if (message !== undefined) {
-        const result = tryCandidate(snapshot, candidate, id, message, values, tags)
+        const result = format(snapshot, candidate, id, message, values, tags, false)
         if (result !== undefined) {
           return result
         }
@@ -581,7 +619,10 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
       }
     }
     // bundled English source
-    const english = formatEnglish(snapshot, descriptor, values, tags)
+    const source = descriptor?.defaultMessage
+    const english = typeof source === 'string' || Array.isArray(source)
+      ? format(snapshot, 'en', id, source, values, tags, true)
+      : undefined
     if (english !== undefined) {
       return english
     }

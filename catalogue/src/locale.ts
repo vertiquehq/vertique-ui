@@ -3,6 +3,9 @@
 // because no translated catalogue is loaded. The `pseudo` choice stretches the English text (see
 // `@vertique/ui-testing`) to expose clipping.
 
+import type { MessageDescriptor } from '@vertique/ui-core'
+import { pseudo } from '@vertique/ui-testing'
+
 export interface LanguageChoice {
   readonly value: 'en' | 'fi' | 'ar' | 'pseudo'
   readonly title: string
@@ -21,4 +24,31 @@ export const TIME_ZONES = ['UTC', 'Europe/Helsinki', 'America/New_York', 'Asia/T
 
 export function choiceOf(value: string | undefined): LanguageChoice {
   return LANGUAGES.find(choice => choice.value === value) ?? (LANGUAGES[0] as LanguageChoice)
+}
+
+type Node = Readonly<Record<string, unknown>>
+
+/** Stretches the literal text of a precompiled message and leaves placeholders, plural branches and tags in place. */
+function stretchNodes(nodes: readonly Node[]): Node[] {
+  return nodes.map(node => {
+    if (node['type'] === 0 && typeof node['value'] === 'string') return { ...node, value: pseudo(node['value']) }
+    const children = node['children']
+    const options = node['options']
+    const next: Record<string, unknown> = { ...node }
+    if (Array.isArray(children)) next['children'] = stretchNodes(children as Node[])
+    if (typeof options === 'object' && options !== null) {
+      next['options'] = Object.fromEntries(Object.entries(options as Record<string, { value: Node[] }>)
+        .map(([name, option]) => [name, { ...option, value: stretchNodes(option.value) }]))
+    }
+    return next
+  })
+}
+
+/** The pseudo language lengthens the English source, whether the package ships it as text or precompiled. */
+export function stretch(descriptor: MessageDescriptor, stretched: boolean): MessageDescriptor {
+  if (!stretched) return descriptor
+  const { defaultMessage } = descriptor
+  return typeof defaultMessage === 'string'
+    ? { ...descriptor, defaultMessage: pseudo(defaultMessage) }
+    : { ...descriptor, defaultMessage: stretchNodes(defaultMessage) }
 }

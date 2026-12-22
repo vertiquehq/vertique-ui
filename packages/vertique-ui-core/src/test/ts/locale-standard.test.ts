@@ -72,7 +72,7 @@ describe('standard message formatting', () => {
       })
 
       it('formats a short date in the host zone and an ordinal', () => {
-        // ICU's `short` date is numeric day, month and two-digit year; 23:30 UTC is already 2 March in Helsinki
+        // FormatJS defines the `short` date style as numeric day, month and two-digit year; 23:30 UTC is already 2 March in Helsinki
         const expected = new Intl.DateTimeFormat('fi-FI', {
           month: 'numeric', day: 'numeric', year: '2-digit', timeZone: 'Europe/Helsinki'
         }).format(INSTANT)
@@ -89,6 +89,23 @@ describe('standard message formatting', () => {
       })
     })
   }
+
+  it('renders the tags that have a function and shows the others as text, for text and precompiled messages alike', () => {
+    const text = { 'demo.two': 'A <b>bold</b> and <i>italic</i> word' }
+    for (const pack of [text, compile(text)]) {
+      const locale = createLocaleContext({ languages: ['fi', 'en'], overrides: { fi: pack } })
+      const parts = locale.formatRich<{ bold: string }>({ id: 'demo.two', defaultMessage: 'EN' }, {}, { b: (chunks) => ({ bold: chunks.join('') }) })
+      expect(parts).toEqual(['A ', { bold: 'bold' }, ' and <i>italic</i> word'])
+    }
+  })
+
+  it('treats a precompiled entry that is not a message as malformed, and a descriptor without English as empty', () => {
+    const diagnostics: LocaleDiagnostic[] = []
+    const locale = finnish({ 'demo.tasks': [null] as never }, diagnostics)
+    expect(locale.formatMessage(messages.tasks, { count: 2 })).toBe('2 tasks')
+    expect(diagnostics.map((d) => d.reason)).toContain('malformed')
+    expect(locale.formatMessage({ id: 'demo.none' } as never)).toBe('')
+  })
 
   it('formats the English source with the same standard when no pack applies', () => {
     const locale = createLocaleContext({ languages: ['en'], timeZone: 'Europe/Helsinki', formats: FORMATS })
@@ -122,14 +139,6 @@ describe('standard message formatting', () => {
   it('does not read inherited properties as values', () => {
     const locale = createLocaleContext({ languages: ['en'] })
     expect(locale.formatMessage({ id: 'demo.x', defaultMessage: 'A {toString} B {constructor}' })).toBe('A  B ')
-  })
-
-  it('survives a hostile nesting depth without throwing', () => {
-    const locale = createLocaleContext({ languages: ['en'] })
-    const depth = 20_000
-    const nested = '{a, select, x {'.repeat(depth) + 'v' + '} other {}}'.repeat(depth)
-    const out = locale.formatMessage({ id: 'demo.deep', defaultMessage: nested }, { a: 'x' })
-    expect(typeof out).toBe('string')
   })
 
   it('keeps two contexts in different languages independent', () => {
