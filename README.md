@@ -1,6 +1,64 @@
-# vertique-ui
+# Vertique UI
 
-Composable web components, design tokens and an application shell. Design and component helpers use native DOM APIs. The packaged views use Lit internally. Serve them from npm or a Java classpath.
+Build a form from the JSON Schema your API already provides. Show validation errors beside the fields
+that caused them. Keep the router, sign-in flow and design system your application already uses.
+
+**MIT · Alpha preview · Build from source.** Packages are not yet published to npm or Maven Central.
+
+## Try it locally
+
+Use Node.js 24.24.0 and pnpm 10.34.10. From the repository root, run
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm --filter @vertique/example dev
+```
+
+Open the URL printed by Vite. In the [shop returns example](examples/standalone/README.md), select a return,
+switch from manager to clerk and see which actions remain. Try an invalid refund amount, then change the theme.
+The example uses an in-memory server and requires no account.
+
+## From schema to a working form
+
+A refund form can use the schema from a workflow step or any REST endpoint. The host can supply just the
+schema for the current action. The browser needs no access to the full workflow definition.
+The form renders a [supported subset of JSON Schema](docs/use/2-forms-and-tables.md).
+If it cannot safely edit a schema, it explains why and blocks submission.
+
+```ts
+import { registerForm } from '@vertique/ui-forms'
+
+registerForm()
+const form = document.createElement('vertique-form')
+form.context = context  // the application's UI context
+form.schema = {
+  type: 'object',
+  required: ['amount', 'reason'],
+  properties: {
+    amount: { type: 'string', format: 'decimal', title: 'Refund amount' },
+    reason: { type: 'string', minLength: 10, title: 'Reason for refund' }
+  }
+}
+document.body.append(form)
+```
+
+Your submit handler calls `await form.validate()` and sends the validated value through your client.
+When Vertique REST returns field violations, assign `result.problem.errors` to `form.issues` on refusal.
+For another API, map its errors to the same field pointers, types and arguments. The form can then show
+the message in the user's language while preserving the draft.
+
+- **Embed one component.** See the same [form and table in React, Vue, Angular, Svelte and plain HTML](docs/use/2-forms-and-tables.md#embed-both-elements-in-an-existing-application).
+  The console is optional. Your server controls row order, paging and filtering.
+- **Decide which fields people edit.** [Field modes](docs/use/2-forms-and-tables.md) keep supplied values
+  read-only, hidden or excluded. Always verify sensitive values on the server.
+- **Use your own language and brand.** English works by default. Supply a locale adapter or add
+  [FormatJS support](docs/use/3-session-access-language.md) for translated messages. Apply
+  [theme tokens](docs/use/5-theme-and-brand.md) across the components in light, dark or system mode.
+- **Explore the components.** Run `pnpm storybook` to open the [catalogue](catalogue/README.md).
+  Java applications can [serve the compiled assets from the classpath](docs/use/4-serve-from-java.md).
+
+## Packages
 
 | Package | Gives you |
 | --- | --- |
@@ -18,19 +76,6 @@ For Storybook and tests, add [`@vertique/ui-testing`](packages/vertique-ui-testi
 
 Importing a package registers nothing. You call each `register…()` once.
 
-## See it
-
-```sh
-pnpm install
-pnpm build            # compile the runtime packages and test helpers
-pnpm storybook        # every element in every state, with theme, language and direction controls
-pnpm --filter @vertique/example dev    # a small runnable application
-```
-
-- **[Catalogue](catalogue/README.md):** the Storybook. Start at *Start here*.
-- **[Standalone example](examples/standalone/README.md):** a shop-returns console with a list, a detail, a form, roles, themes and
-  languages, running against an in-memory server. It uses only the public package names.
-
 ## Learn it
 
 [docs/README.md](docs/README.md) has two routes:
@@ -43,19 +88,9 @@ pnpm --filter @vertique/example dev    # a small runnable application
 
 Each runtime package's `module.md` (under `src/main/resources/META-INF/vertique/`) is its short reference.
 
-## Work on it
+## Contributing
 
-```sh
-pnpm build              # packages, declarations and classpath packs
-pnpm typecheck && pnpm test
-pnpm test:examples      # catalogue and example type checks and tests
-pnpm pack:foundation    # one tarball per package
-pnpm test:consumer      # install the tarballs into an empty project and build it
-pnpm test:browser       # browser specifications
-pnpm test:browser frameworks.spec.ts  # only the five standalone form and table hosts
-```
-
-Needs Node 24.15 or later and pnpm 10.34.10. The Java modules build with `./mvnw`; they serve the packs the frontend build produced.
+See [Contributing](CONTRIBUTING.md) for setup, checks and pull requests. Please [report security issues privately](SECURITY.md).
 
 ## Public types
 
@@ -64,10 +99,6 @@ The [native inventory example](tests/consumer/native/main.ts) compiles and bundl
 `pnpm test:consumer` checks all typed exports and compiles a [native field widget](tests/consumer/field-extension.ts) against the tarballs. It also adds a Lit type to a temporary copy of a table column and requires the check to catch it.
 
 Run `pnpm test:portability` for the same strict declaration check used by CI. It accepts no vendor type exceptions. Forms use [per-instance bindings](packages/vertique-ui-forms/src/main/resources/META-INF/vertique/module.md#extension-points) in place of a renderer subclass. Lit remains a runtime dependency of the packaged views.
-
-## Status
-
-Alpha, version `0.1.0`. The packages are not yet published; build them from this repository.
 
 ## License
 

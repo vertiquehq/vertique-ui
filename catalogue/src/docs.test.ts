@@ -16,6 +16,8 @@ function markdown(dir: string): string[] {
 
 const files = [
   join(root, 'README.md'),
+  join(root, 'CONTRIBUTING.md'),
+  join(root, 'SECURITY.md'),
   ...markdown(join(root, 'docs')),
   join(root, 'catalogue/README.md'),
   join(root, 'examples/standalone/README.md')
