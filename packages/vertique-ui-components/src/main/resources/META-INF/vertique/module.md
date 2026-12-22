@@ -21,7 +21,7 @@ Use this package when writing an element or asking for confirmation in a view. A
 
 Extend `withUiContext(HTMLElement)` for a native element. Assign its `context` property, including before upgrade if needed.
 The element subscribes on connection, detaches on removal or replacement and restores its original language and direction when the context ends.
-Override `onContextChanged()` for connection, replacement and disposal. Redraw translated text in `onLocaleChanged()`. `this.formatMessage(descriptor, values)` formats a message declared with `defineMessages`; without a live context it shows the English source.
+Override `onContextChanged()` for connection, replacement and disposal. Redraw translated text in `onLocaleChanged()`. `this.formatMessage(descriptor, values)` formats a message declared with `defineMessages`; without a live context it formats the English source with one shared English-only locale context in the runtime time zone, so plurals and numbers still follow ICU rules for English.
 Use `onInvalidated(key, reason)` to clear affected data and `onDisconnect()` to release host resources.
 
 ### Tickets

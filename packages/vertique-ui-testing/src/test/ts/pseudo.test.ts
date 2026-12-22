@@ -16,6 +16,15 @@ describe('pseudo', () => {
     expect(pseudo(`y ${plural} s`)).toBe(`[ý ${plural} š ·]`);
   });
 
+  it('keeps tag markers intact and accents only the text between them', () => {
+    expect(pseudo('Read <b>the guide</b> now<br/>')).toBe('[Réád <b>thé güídé</b> ñöw<br/> ······]');
+    expect(pseudo('<link>Save</link>')).toBe('[<link>Sávé</link> ··]');
+  });
+
+  it('treats a less-than sign that starts no tag as text', () => {
+    expect(pseudo('a < b')).toBe('[á < b ·]');
+  });
+
   it.each(['', '123…', '{name} / {date}'])('leaves "%s" unchanged without literal letters', (value) => {
     expect(pseudo(value)).toBe(value);
   });

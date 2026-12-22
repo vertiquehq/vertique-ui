@@ -7,7 +7,7 @@ class ConsolePackTest {
 
     @Test
     void packIsIntactAndComposesWithItsRequirements() throws IOException {
-        UiPackChecks.assertIntact("ui-console", "index.js");
+        UiPackChecks.assertIntact("ui-console", "index.js", "messages.en.json");
     }
 
     @Test

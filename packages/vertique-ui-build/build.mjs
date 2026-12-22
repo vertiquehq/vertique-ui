@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { build } from 'vite'
 import ts from 'typescript'
 import { writeElements } from './elements.mjs'
 import { frameworkExports, writeFrameworkEntries } from './frameworks.mjs'
-import { collectMessages, extractCatalogue, precompileMessages } from './messages.mjs'
+import { collectMessages, extractCatalogue, precompileMessages, stringDefaults } from './messages.mjs'
 
 const foundation = '@vertique/'
+const CATALOGUE = 'messages.en.json'
 const assetRoot = pack => join(pack.dir, 'dist-java/META-INF/vertique-ui', pack.slug)
 const litImport = id => id === 'lit' || id.startsWith('lit/')
 // The message formatter is shared the same way: one runtime file in the core pack.
@@ -166,6 +167,12 @@ export async function buildPackages({ root, packages, version, elements = {}, na
     if (Object.keys(catalogue).length) await writeFile(join(dist, 'messages.en.json'), JSON.stringify(catalogue, null, 2) + '\n')
   }
 
+  // Every emitted module, in dist and in the Java assets, holds its default messages parsed, never as text.
+  function assertPrecompiled(pack, dir) {
+    const text = stringDefaults(dir)
+    if (text.length) throw new Error(pack.slug + ': an English defaultMessage is still text in ' + text.join(', ') + '. Declare messages with defineMessages or defineMessage.')
+  }
+
   async function buildPackage(pack) {
     const { dir, entries, slug, pkg } = pack
     const dist = join(dir, 'dist')
@@ -173,6 +180,7 @@ export async function buildPackages({ root, packages, version, elements = {}, na
     await Promise.all([dist, target].map(path => rm(path, { force: true, recursive: true })))
     await library(dir, entries, dist, id => sharedImport(id) || id.startsWith(foundation), [precompileMessages()])
     await writeCatalogue(pack, dist)
+    assertPrecompiled(pack, dist)
     const program = declarations(pack)
     if (pack.npmOnly) return
     await mkdir(target, { recursive: true })
@@ -195,6 +203,9 @@ export async function buildPackages({ root, packages, version, elements = {}, na
       const code = await readFile(join(dist, name), 'utf8')
       await writeFile(join(target, name), link(code, pack))
     }
+    assertPrecompiled(pack, target)
+    // The English source catalogue travels with the pack, so a Java host can hand it to translators or verify a pack.
+    if (existsSync(join(dist, CATALOGUE))) await writeFile(join(target, CATALOGUE), await readFile(join(dist, CATALOGUE)))
   }
 
   async function manifest(pack) {
@@ -204,7 +215,7 @@ export async function buildPackages({ root, packages, version, elements = {}, na
     const requires = Object.keys(pack.pkg.dependencies ?? {}).filter(id => id.startsWith(foundation)).map(id => id.split('/')[1])
     if (requires.length) lines.push('requires=' + requires.join(','))
     for (const file of (await readdir(dir)).sort()) {
-      if (!(pack.slug === 'ui-design' && file === 'theme.css') && !/^[\w.-]+\.js$/.test(file)) throw new Error('Unexpected asset: ' + file)
+      if (!(pack.slug === 'ui-design' && file === 'theme.css') && file !== CATALOGUE && !/^[\w.-]+\.js$/.test(file)) throw new Error('Unexpected asset: ' + file)
       const bytes = await readFile(join(dir, file))
       lines.push('sha256.' + file + '=' + createHash('sha256').update(bytes).digest('hex'))
     }

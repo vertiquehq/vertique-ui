@@ -13,6 +13,8 @@ import { transform } from '@formatjs/ts-transformer'
 const require = createRequire(import.meta.url)
 const formatjs = join(dirname(require.resolve('@formatjs/cli/package.json')), 'bin/formatjs')
 const FUNCTIONS = ['defineMessages', 'defineMessage']
+// `defaultMessage: "…"` in any emitted shape: bare or quoted key, any quote or a template literal.
+const STRING_DEFAULT = /\bdefaultMessage["']?\s*:\s*["'`]/
 const mentionsMessages = code => FUNCTIONS.some(name => code.includes(name + '('))
 
 function sources(dir) {
@@ -47,7 +49,10 @@ export function precompileMessages() {
     enforce: 'pre',
     transform(code, id) {
       if (!/\.ts$/.test(id) || id.includes('/node_modules/') || !mentionsMessages(code)) return null
-      return { code: compile(code, id), map: null }
+      const output = compile(code, id)
+      // A default message must leave here as parsed data. Fail now rather than ship text that is parsed at run time.
+      if (STRING_DEFAULT.test(output)) this.error(relative(process.cwd(), id) + ': a defaultMessage was not precompiled; declare it with defineMessages or defineMessage')
+      return { code: output, map: null }
     },
   }
 }
@@ -114,3 +119,20 @@ export function verifyTranslations(english, translations) {
 }
 
 export const hasMessages = dir => existsSync(join(dir, 'src/main/ts')) && sources(dir).some(file => mentionsMessages(readFileSync(file, 'utf8')))
+
+/**
+ * The emitted `.js` files below a directory that still hold an English default message as text, for example a
+ * literal `{ id, defaultMessage }` that never went through `defineMessages`. Built-in messages must ship parsed.
+ */
+export function stringDefaults(dir) {
+  const found = []
+  const walk = path => {
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const full = join(path, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (/\.m?js$/.test(entry.name) && STRING_DEFAULT.test(readFileSync(full, 'utf8'))) found.push(relative(dir, full))
+    }
+  }
+  if (existsSync(dir)) walk(dir)
+  return found
+}

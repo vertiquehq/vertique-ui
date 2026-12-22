@@ -45,7 +45,7 @@ Give every UI artifact the **same version**. A mixed set is rejected at start-up
 | `vertique-ui-console` | `ui-console` | `<vertique-console>` |
 
 A pack's slug is its npm name without `@vertique/`. Only `vertique-ui-core` contains Java; the other five are resource-only.
-A pack lists the packs it requires, and `UiAssets` selects those for you.
+A pack lists the packs it requires, and `UiAssets` selects those for you. A pack holds its linked ES modules and a checksummed `manifest.properties`. A pack with built-in messages also holds `messages.en.json`, the English source catalogue (id to English text and translator description), served as `application/json; charset=utf-8`. Hand it to translators or check a translation pack against it with `formatjs verify`.
 
 ## 2 · Select the packs once, at start-up
 

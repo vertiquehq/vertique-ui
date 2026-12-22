@@ -93,7 +93,7 @@ Applications use the FormatJS CLI the same way; see the language guide.
 
 ### Java asset packs
 
-`dev.vertique.ui.UiAssets.of(slugs…)` reads each pack under `META-INF/vertique-ui/<slug>/`, verifies its manifest and every checksum,
+`dev.vertique.ui.UiAssets.of(slugs…)` reads each pack under `META-INF/vertique-ui/<slug>/`, verifies its manifest and every checksum (a pack with built-in messages also lists its `messages.en.json` English catalogue),
 and fails at startup for a missing, duplicated, corrupt or mixed-version pack. `mount(prefix)` gives content-hashed URLs and an
 exact-allowlist `find(rawPath)`. The first URL segment is the composition hash, so a release has new URLs.
 

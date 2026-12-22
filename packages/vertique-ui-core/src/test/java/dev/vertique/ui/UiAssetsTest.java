@@ -144,7 +144,7 @@ class UiAssetsTest {
                     "text/css; charset=utf-8",
                     mount.find(mount.url("ui-forms", "style.css")).orElseThrow().contentType());
             assertEquals(
-                    "application/json",
+                    "application/json; charset=utf-8",
                     mount.find(mount.url("ui-forms", "data.json")).orElseThrow().contentType());
         }
     }
@@ -517,7 +517,7 @@ class UiAssetsTest {
         Map<String, String> expected = Map.of(
                 "a.mjs", "text/javascript; charset=utf-8",
                 "b.css", "text/css; charset=utf-8",
-                "c.json", "application/json",
+                "c.json", "application/json; charset=utf-8",
                 "d.svg", "image/svg+xml",
                 "e.woff2", "font/woff2",
                 "f.png", "image/png");

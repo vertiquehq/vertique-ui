@@ -107,6 +107,15 @@ describe('standard message formatting', () => {
     expect(locale.formatMessage({ id: 'demo.none' } as never)).toBe('')
   })
 
+  it('never throws for an English source that is a malformed hand-built tree', () => {
+    const diagnostics: LocaleDiagnostic[] = []
+    const locale = createLocaleContext({ languages: ['en'], onDiagnostic: (d) => diagnostics.push(d) })
+    const broken = { id: 'demo.broken', defaultMessage: [null, 5, { type: 0, value: 'ok ' }, { type: 6 }, { type: 0, value: 7 }] as never }
+    expect(locale.formatMessage(broken, { n: 1 })).toBe('ok ')
+    expect(locale.formatRich(broken, {}, {})).toEqual(['ok '])
+    expect(diagnostics).toEqual([{ namespace: 'demo', key: 'demo.broken', locale: 'en', reason: 'malformed' }])
+  })
+
   it('formats the English source with the same standard when no pack applies', () => {
     const locale = createLocaleContext({ languages: ['en'], timeZone: 'Europe/Helsinki', formats: FORMATS })
     expect(locale.formatMessage(messages.place, { n: 22 })).toBe('Place 22nd')

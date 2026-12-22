@@ -260,17 +260,19 @@ test('every built-in message has an id, English text and a description, and the 
   const { readPackages } = await import('../packages/vertique-ui-build/index.mjs')
   const packages = readPackages(workspaceRoot, { scope: '@vertique', npmOnly: ['ui-testing'] })
   let total = 0
-  for (const { slug, dir } of packages.values()) {
+  for (const { slug, dir, npmOnly } of packages.values()) {
     const { messages, problems } = messageTools.collectMessages(dir)
     assert.deepEqual(problems, [], slug)
     const catalogue = messageTools.extractCatalogue(dir)
     assert.deepEqual(Object.keys(catalogue).sort(), [...messages.keys()].sort(), slug + ': extract and collect disagree')
     total += messages.size
-    // Built-in messages ship precompiled: no English text is left to parse at run time.
-    const built = join(dir, 'dist/index.js')
-    if (messages.size && existsSync(built)) {
-      const code = await readFile(built, 'utf8')
-      assert.doesNotMatch(code, /defaultMessage:\s*["'`]/, slug + ': an English default message is still a string in dist')
+    // Built-in messages ship precompiled: no English default is left as text in any emitted module, npm or Java.
+    // A missing build is a failure, not a skip: build the foundation first.
+    assert.ok(existsSync(join(dir, 'dist/index.js')), slug + ': build the foundation first (pnpm run build)')
+    assert.deepEqual(messageTools.stringDefaults(join(dir, 'dist')), [], slug + ': text default in dist')
+    if (!npmOnly) {
+      assert.deepEqual(messageTools.stringDefaults(join(dir, 'dist-java')), [], slug + ': text default in the Java assets')
+      if (messages.size) assert.ok(existsSync(join(dir, 'dist-java/META-INF/vertique-ui', slug, 'messages.en.json')), slug + ': English catalogue missing from the Java pack')
     }
   }
   assert.ok(total > 100, 'expected the built-in messages of every package')
@@ -300,4 +302,22 @@ test('the message check rejects a missing description, a duplicate id and an unk
   assert.deepEqual(messageTools.verifyTranslations(english, { fi: { 'x.open': 'Avaa {count} kohteelle {name}' } }), [])
   assert.ok(messageTools.verifyTranslations(english, { fi: { 'x.open': 'Avaa {count} ja {extra}' } }).length > 0)
   assert.ok(messageTools.verifyTranslations(english, { fi: { 'x.open': 'Avaa {count' } }).length > 0)
+})
+
+test('the build fails when an English default message would ship as text', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'ui-build-text-default-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { readPackages, buildPackages } = await installBuilder(root)
+  const dir = await writeSample(root, {
+    source: `
+      export interface Locale { formatMessage(descriptor: { id: string; defaultMessage: string }): string }
+      export const greet = (locale: Locale) => locale.formatMessage({ id: 'sample.hello', defaultMessage: 'Hello' })
+    `,
+    customElements: null,
+  })
+  const packages = readPackages(root, { scope: '@sample', npmOnly: [] })
+  await assert.rejects(
+    () => buildPackages({ root, packages, version: '0.1.0', names: ['sample-ui'], elements: {} }),
+    /defaultMessage is still text in .*index\.js/)
+  assert.ok(existsSync(dir))
 })

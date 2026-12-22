@@ -278,7 +278,16 @@ function sourceText(message: LocaleMessage): string {
   if (typeof message === 'string') {
     return message
   }
-  return message.map((node) => node['type'] === 0 ? String(node['value']) : '').join('')
+  // A hand-built tree may hold anything: keep only the literal text of well-formed literal nodes.
+  return (Array.isArray(message) ? message : [])
+    .map((node: unknown) => {
+      if (typeof node !== 'object' || node === null) {
+        return ''
+      }
+      const { type, value } = node as { type?: unknown; value?: unknown }
+      return type === 0 && typeof value === 'string' ? value : ''
+    })
+    .join('')
 }
 
 function cleanValues(raw: MessageValues | undefined): Values {

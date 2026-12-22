@@ -7,7 +7,7 @@ class TablePackTest {
 
     @Test
     void packIsIntactAndComposesWithItsRequirements() throws IOException {
-        UiPackChecks.assertIntact("ui-table", "index.js");
+        UiPackChecks.assertIntact("ui-table", "index.js", "messages.en.json");
     }
 
     @Test

@@ -7,7 +7,7 @@ class FormsPackTest {
 
     @Test
     void packIsIntactAndComposesWithItsRequirements() throws IOException {
-        UiPackChecks.assertIntact("ui-forms", "index.js");
+        UiPackChecks.assertIntact("ui-forms", "index.js", "messages.en.json");
     }
 
     @Test
