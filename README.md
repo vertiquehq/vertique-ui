@@ -5,6 +5,7 @@ Composable web components, design tokens and an application shell. Design and co
 | Package | Gives you |
 | --- | --- |
 | `@vertique/ui-core` (+ `/transport`) | The context a host hands to elements, locale, views, the HTTP transport, and the Java `UiAssets` loader |
+| `@vertique/ui-i18n` (optional) | [Translated catalogues and ICU messages](docs/use/3-session-access-language.md) with FormatJS. Core provides English by default. |
 | `@vertique/ui-design` | Tokens, `theme.css` (light, dark, brandable) and icons |
 | `@vertique/ui-components` | `withUiContext`, native `sharedStyles()`, icons and `confirmAction` |
 | `@vertique/ui-forms` | `registerForm()` → `<vertique-form>`, a validated form from a JSON Schema |

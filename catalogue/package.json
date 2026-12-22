@@ -15,6 +15,7 @@
     "@storybook/web-components-vite": "11.0.7",
     "@vertique/ui-components": "workspace:*",
     "@vertique/ui-console": "workspace:*",
+    "@vertique/ui-i18n": "workspace:*",
     "@vertique/ui-core": "workspace:*",
     "@vertique/ui-design": "workspace:*",
     "@vertique/ui-forms": "workspace:*",

@@ -9,7 +9,7 @@ const options = {
   types: [], strict: true, noUncheckedSideEffectImports: true, skipLibCheck: false, noEmit: true,
 }
 const foundation = [
-  '@vertique/ui-core', '@vertique/ui-design', '@vertique/ui-components',
+  '@vertique/ui-core', '@vertique/ui-i18n', '@vertique/ui-design', '@vertique/ui-components',
   '@vertique/ui-table', '@vertique/ui-forms', '@vertique/ui-console',
 ]
 

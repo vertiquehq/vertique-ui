@@ -26,7 +26,7 @@ async function installBuilder(root) {
   assert.equal(pkg.name, '@vertique/ui-build')
   assert.equal(pkg.version, '0.1.0')
   assert.deepEqual(pkg.dependencies, {
-    '@formatjs/cli': '6.24.7', '@formatjs/ts-transformer': '4.5.3', typescript: '6.0.3', vite: '8.4.4',
+    '@formatjs/icu-messageformat-parser': '3.5.23', '@formatjs/cli': '6.24.7', '@formatjs/ts-transformer': '4.5.3', typescript: '6.0.3', vite: '8.4.4',
   })
   assert.deepEqual({ ...pkg.peerDependencies, ...pkg.optionalDependencies }, {})
 
@@ -276,6 +276,18 @@ test('every built-in message has an id, English text and a description, and the 
     }
   }
   assert.ok(total > 100, 'expected the built-in messages of every package')
+})
+
+test('the English fallback rejects defaults that need a runtime ICU engine', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ui-defaults-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await mkdir(join(dir, 'src/main/ts'), { recursive: true })
+  await writeFile(join(dir, 'src/main/ts/messages.ts'), `
+    import { defineMessages } from '@vertique/ui-core'
+    export const labels = defineMessages({
+      rows: { id: 'x.rows', defaultMessage: '{n, plural, one {Row} other {Rows}}', description: 'Row count' }
+    })`)
+  assert.match(messageTools.collectMessages(dir).problems.join(' '), /unsupported English default for x.rows/)
 })
 
 test('the message check rejects a missing description, a duplicate id and an unknown placeholder', async t => {

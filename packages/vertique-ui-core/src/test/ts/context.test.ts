@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createUiContext, defineElement, defineView, keyCovers } from '../../main/ts/context.js'
-import { createLocaleContext } from '../../main/ts/locale.js'
+import { createLocaleContext } from '@vertique/ui-i18n'
 import type { RawRequest, RawResponse } from '../../main/ts/transport.js'
 
 const GET: RawRequest = { operation: 'orders.read', method: 'GET', path: '/orders/1' }

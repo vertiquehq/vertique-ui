@@ -38,13 +38,14 @@ Give every UI artifact the **same version**. A mixed set is rejected at start-up
 | Artifact | Pack slug | Adds |
 | --- | --- | --- |
 | `vertique-ui-core` | `ui-core` | Context, locale, transport and the `UiAssets` class. Always selected |
+| `vertique-ui-i18n` | `ui-i18n` | Optional. Select this pack and import `createLocaleContext` from its `index.js` for translated messages. |
 | `vertique-ui-design` | `ui-design` | Tokens, icons and `theme.css` |
 | `vertique-ui-components` | `ui-components` | `withUiContext`, `sharedStyles()`, `icon` and the confirmation dialog |
 | `vertique-ui-forms` | `ui-forms` | `<vertique-form>` |
 | `vertique-ui-table` | `ui-table` | `<vertique-table>` |
 | `vertique-ui-console` | `ui-console` | `<vertique-console>` |
 
-A pack's slug is its npm name without `@vertique/`. Only `vertique-ui-core` contains Java; the other five are resource-only.
+A pack's slug is its npm name without `@vertique/`. Only `vertique-ui-core` contains Java; the other six are resource-only.
 A pack lists the packs it requires, and `UiAssets` selects those for you. A pack holds its linked ES modules and a checksummed `manifest.properties`. A pack with built-in messages also holds `messages.en.json`, the English source catalogue (id to English text and translator description), served as `application/json; charset=utf-8`. Hand it to translators or check a translation pack against it with `formatjs verify`.
 
 ## 2 · Select the packs once, at start-up
@@ -112,7 +113,7 @@ The packs are produced by the frontend build and then wrapped by Maven. Both ste
 ```bash
 pnpm install --frozen-lockfile
 pnpm build                                    # writes dist/ and dist-java/ for every package
-./mvnw -ntp clean verify                      # validates every pack and builds the six jars
+./mvnw -ntp clean verify                      # validates every pack and builds the seven jars
 ```
 
 The Maven build fails in `validate` when a module's `dist-java/META-INF/vertique-ui/<slug>/manifest.properties` is missing, and

@@ -68,6 +68,9 @@ importers:
       '@vertique/ui-forms':
         specifier: workspace:*
         version: link:../packages/vertique-ui-forms
+      '@vertique/ui-i18n':
+        specifier: workspace:*
+        version: link:../packages/vertique-ui-i18n
       '@vertique/ui-table':
         specifier: workspace:*
         version: link:../packages/vertique-ui-table
@@ -101,6 +104,9 @@ importers:
       '@vertique/ui-forms':
         specifier: workspace:*
         version: link:../../packages/vertique-ui-forms
+      '@vertique/ui-i18n':
+        specifier: workspace:*
+        version: link:../../packages/vertique-ui-i18n
       '@vertique/ui-table':
         specifier: workspace:*
         version: link:../../packages/vertique-ui-table
@@ -120,6 +126,9 @@ importers:
       '@formatjs/cli':
         specifier: 6.24.7
         version: 6.24.7
+      '@formatjs/icu-messageformat-parser':
+        specifier: 3.5.23
+        version: 3.5.23
       '@formatjs/ts-transformer':
         specifier: 4.5.3
         version: 4.5.3
@@ -151,11 +160,7 @@ importers:
         specifier: 3.3.3
         version: 3.3.3
 
-  packages/vertique-ui-core:
-    dependencies:
-      '@formatjs/intl':
-        specifier: 6.2.3
-        version: 6.2.3
+  packages/vertique-ui-core: {}
 
   packages/vertique-ui-design:
     dependencies:
@@ -178,6 +183,16 @@ importers:
       lit:
         specifier: 3.3.3
         version: 3.3.3
+
+  packages/vertique-ui-i18n:
+    dependencies:
+      '@vertique/ui-core':
+        specifier: 0.1.0
+        version: link:../vertique-ui-core
+    devDependencies:
+      '@formatjs/intl':
+        specifier: 6.2.3
+        version: 6.2.3
 
   packages/vertique-ui-table:
     dependencies:

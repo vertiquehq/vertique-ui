@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { describeFigure, figureText, freshness, visibleCards } from '../../main/ts/overview.js'
-import { createLocaleContext } from '@vertique/ui-core'
+import { createEnglishLocale } from '@vertique/ui-core'
 
-const { formatMessage } = createLocaleContext({ languages: ['en'] })
+const { formatMessage } = createEnglishLocale()
 const text = (card: Parameters<typeof describeFigure>[0]): string => {
   const { value, basis } = figureText(describeFigure(card), formatMessage, (n) => String(n))
   return `${value} ${basis}`

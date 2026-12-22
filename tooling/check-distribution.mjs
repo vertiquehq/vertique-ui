@@ -6,7 +6,7 @@ import { packages, root } from './packages.mjs'
 
 const builder = JSON.parse(await readFile(join(root, 'packages/vertique-ui-build/package.json'), 'utf8'))
 const names = new Set(['@vertique/ui-build', ...Array.from(packages.values(), ({ pkg }) => pkg.name)])
-const runtime = new Set(['lit', '@formatjs/intl'])
+const runtime = new Set(['lit'])
 for (const { pkg, npmOnly } of packages.values()) if (!npmOnly) runtime.add(pkg.name)
 const scan = (name, source) => {
   for (const match of source.matchAll(/@vertique[\w-]*\/[\w-]+/g)) {

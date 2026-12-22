@@ -6,7 +6,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createLocaleContext, defineMessages } from '../../main/ts/index.js'
+import { defineMessages } from '@vertique/ui-core'
+import { createLocaleContext } from '../../main/ts/index.js'
 import type { LocaleDiagnostic, LocaleFormats, LocaleMessages } from '../../main/ts/index.js'
 
 const FORMATS: LocaleFormats = { number: { price: { style: 'currency', currency: 'EUR' } } }

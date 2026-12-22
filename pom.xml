@@ -14,6 +14,7 @@
 
     <modules>
         <module>packages/vertique-ui-core</module>
+        <module>packages/vertique-ui-i18n</module>
         <module>packages/vertique-ui-design</module>
         <module>packages/vertique-ui-components</module>
         <module>packages/vertique-ui-forms</module>

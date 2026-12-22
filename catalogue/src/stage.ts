@@ -9,7 +9,8 @@
 // direction, language or time-zone switch.
 
 import { html, nothing, render } from 'lit'
-import { createLocaleContext, createUiContext } from '@vertique/ui-core'
+import { createUiContext } from '@vertique/ui-core'
+import { createLocaleContext } from '@vertique/ui-i18n'
 import type { DisposableLocaleContext, LocaleContext, LocaleOptions, UiContext } from '@vertique/ui-core'
 import type { RawRequest, RawResponse, RequestHandler } from '@vertique/ui-core/transport'
 import { createShopServer, ROLES } from '../../examples/standalone/src/shop.js'

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildEntries, moveIndex, normalizeText, permittedCommands, rankEntries } from '../../main/ts/search.js'
-import { createLocaleContext } from '@vertique/ui-core'
+import { createEnglishLocale } from '@vertique/ui-core'
 
-const { formatMessage } = createLocaleContext({ languages: ['en'] })
+const { formatMessage } = createEnglishLocale()
 const open = new Set(['overview', 'tickets', 'orders'])
 const can = (action: string): boolean => action === 'ok'
 

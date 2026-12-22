@@ -1,5 +1,7 @@
 package dev.vertique.ui;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
+
 import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
@@ -7,7 +9,8 @@ class CorePackTest {
 
     @Test
     void packIsIntactAndComposesWithItsRequirements() throws IOException {
-        UiPackChecks.assertIntact("ui-core", "index.js", "transport.js", "runtime-lit.js", "runtime-formatjs-intl.js");
+        assertNull(getClass().getResource("/META-INF/vertique-ui/ui-core/runtime-formatjs-intl.js"));
+        UiPackChecks.assertIntact("ui-core", "index.js", "transport.js", "runtime-lit.js");
     }
 
     @Test

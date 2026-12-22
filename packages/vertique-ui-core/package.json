@@ -16,8 +16,5 @@
       "types": "./dist/transport.d.ts",
       "import": "./dist/transport.js"
     }
-  },
-  "dependencies": {
-    "@formatjs/intl": "6.2.3"
   }
 }

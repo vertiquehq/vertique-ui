@@ -69,7 +69,7 @@ Declare a package's built-in messages with `defineMessages` or `defineMessage` f
 - replaces each English default by its parsed form in `dist/` and the Java assets, so nothing is parsed in the browser (the `precompileMessages` Vite plugin does this for every source file that declares messages);
 - writes the English source catalogue, extracted with `formatjs extract`, to `dist/messages.en.json`.
 
-`collectMessages(dir)`, `extractCatalogue(dir)` and `verifyTranslations(english, translations)` are exported for release checks. `verifyTranslations` runs `formatjs verify` and reports an unknown or missing placeholder, an extra id or a malformed message. The builder depends on `@formatjs/cli` and `@formatjs/ts-transformer` for this. A package that imports `@formatjs/intl` gets it linked as the shared `runtime-formatjs-intl.js` in the Java assets, as Lit is.
+`collectMessages(dir)`, `extractCatalogue(dir)` and `verifyTranslations(english, translations)` are exported for release checks. `verifyTranslations` runs `formatjs verify` and reports an unknown or missing placeholder, an extra id or a malformed message. The builder depends on `@formatjs/cli` and `@formatjs/ts-transformer` for this. The optional `ui-i18n` package bundles FormatJS. Shared English defaults allow text, named arguments and unstyled numbers.
 
 Run `pnpm test:consumer` in the foundation repository to exercise the [packed builder in a standalone project](../../tests/build.test.mjs).
 

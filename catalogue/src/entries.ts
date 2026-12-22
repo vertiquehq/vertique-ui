@@ -12,6 +12,7 @@ export interface Entry {
 export const ENTRIES: readonly Entry[] = [
   { specifier: '@vertique/ui-core', summary: 'Context, capabilities, locale, view and element definition' },
   { specifier: '@vertique/ui-core/transport', summary: 'DOM-free typed requests, problems, exact decimals and safe paths' },
+  { specifier: '@vertique/ui-i18n', summary: 'Optional FormatJS adapter for translations and language switching' },
   { specifier: '@vertique/ui-design', summary: 'Design tokens, native SVG icons and the optional host stylesheet' },
   { specifier: '@vertique/ui-design/theme.css', summary: 'Resolved tokens for host content inside a vq-design container' },
   { specifier: '@vertique/ui-components', summary: 'withUiContext mixin, shared CSS, icon and confirmAction' },

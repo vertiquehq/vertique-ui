@@ -14,6 +14,7 @@
     "*.mjs"
   ],
   "dependencies": {
+    "@formatjs/icu-messageformat-parser": "3.5.23",
     "@formatjs/cli": "6.24.7",
     "@formatjs/ts-transformer": "4.5.3",
     "typescript": "6.0.3",

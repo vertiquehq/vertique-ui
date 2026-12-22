@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLocaleContext } from '@vertique/ui-core'
+import { createEnglishLocale } from '@vertique/ui-core'
 import { humanize, localizedText, lookupHint, readHints } from '../../main/ts/form-hints.js'
 import { describeProblem, describeReason, type MessageEnv } from '../../main/ts/form-messages.js'
 import { arrangeProperties, createEnv, dependencyValues, enumLabel, fieldLabel, pickWidget, type FormSource } from '../../main/ts/form-model.js'
@@ -7,7 +7,7 @@ import type { FieldRegistry } from '../../main/ts/form-types.js'
 import { compileSchema, type ObjectNode } from '../../main/ts/schema-compile.js'
 
 const env: MessageEnv = {
-  formatMessage: createLocaleContext({ languages: ['en'] }).formatMessage,
+  formatMessage: createEnglishLocale().formatMessage,
   format: value => `#${value}`
 }
 

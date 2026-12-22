@@ -123,3 +123,21 @@ test('the Java host serves the archives at a prefix under the strict policy, and
     expect(await page.evaluate(() => (window as any).inlineScriptRan)).toBeFalsy()
   } finally { host.close() }
 })
+
+test('the optional Java pack formats translated ICU under the same policy with only core', async ({ page }) => {
+  const host = await javaHost(`
+    const assets = document.querySelector('meta[name="vertique-ui-assets"]').content
+    const { createLocaleContext } = await import(assets + 'ui-i18n/index.js')
+    const locale = createLocaleContext({
+      languages: ['fi'],
+      overrides: { fi: { 'shop.rows': '{count, plural, one {# rivi} other {# riviä}}' } }
+    })
+    document.body.textContent = locale.formatMessage({id: 'shop.rows', defaultMessage: 'Rows: {count}'}, {count: 2})
+    locale.dispose()
+  `, true)
+  try {
+    const response = await page.goto(host.url)
+    expect(response?.headers()['content-security-policy']).toBe(policy)
+    await expect(page.locator('body')).toHaveText('2 riviä')
+  } finally { host.close() }
+})

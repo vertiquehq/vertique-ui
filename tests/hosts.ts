@@ -207,7 +207,7 @@ export async function classpathHost(hostScript: string): Promise<Host> {
     page,
     files: relative => {
       if (relative === 'host.js') return join(here, 'target/classpath-host.js')
-      const match = /^vertique-ui\/ui-([a-z]+)\/([\w.-]+)$/.exec(relative)
+      const match = /^vertique-ui\/ui-([a-z0-9]+)\/([\w.-]+)$/.exec(relative)
       return match ? join(classpathRoot(match[1]!), match[2]!) : undefined
     }
   })
@@ -225,9 +225,10 @@ export async function archiveOf(slug: string): Promise<string | undefined> {
  * Starts the Java archive host: the real jars on a class path, mounted at the prefix, with the same policy.
  * Missing build outputs are an error so CI cannot silently drop a channel.
  */
-export async function javaHost(hostScript: string): Promise<Host> {
+export async function javaHost(hostScript: string, withI18n = false): Promise<Host> {
+  const packs = withI18n ? ['core', 'i18n'] : classpathPackages
   const jars: string[] = []
-  for (const slug of classpathPackages) {
+  for (const slug of packs) {
     const jar = await archiveOf(slug)
     if (!jar) throw Error(`Build the ui-${slug} archive before running browser tests`)
     jars.push(jar)
@@ -235,11 +236,11 @@ export async function javaHost(hostScript: string): Promise<Host> {
   const tests = (await readdir(join(packagesDir, 'vertique-ui-core/target'))).find(name => /-tests\.jar$/.test(name))
   if (!tests) throw Error('Missing core test archive with the loopback host')
   jars.push(join(packagesDir, 'vertique-ui-core/target', tests))
-  const script = join(here, 'target/java-host.js')
+  const script = join(here, withI18n ? 'target/java-i18n-host.js' : 'target/java-host.js')
   await mkdir(dirname(script), { recursive: true })
   await writeFile(script, hostScript)
   const child = spawn('java', ['-cp', jars.join(delimiter), 'dev.vertique.ui.UiFixtureServer',
-    '--packs', classpathPackages.map(name => 'ui-' + name).join(','), '--prefix', prefix, '--bootstrap', script, '--csp', policy],
+    '--packs', packs.map(name => 'ui-' + name).join(','), '--prefix', prefix, '--bootstrap', script, '--csp', policy],
     { stdio: ['ignore', 'pipe', 'inherit'] })
   const timer = setTimeout(() => child.kill(), 15000)
   child.on('error', () => clearTimeout(timer))

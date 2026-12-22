@@ -1,7 +1,7 @@
 // The per-host UI context: authenticated transport, capabilities, locale, invalidation and shared
 // command locks. Importing this module registers nothing.
 
-import { createLocaleContext } from './locale.js'
+import { createEnglishLocale } from './locale.js'
 import type { DisposableLocaleContext, LocaleContext } from './locale.js'
 import { createTransport } from './transport.js'
 import type { CancelSignal, RawRequest, ReadResult, RequestHandler, Transport, WriteResult } from './transport.js'
@@ -117,7 +117,7 @@ export function createUiContext(options: UiContextOptions): UiContext {
     }
   }
   const ownedLocale: DisposableLocaleContext | undefined =
-    options.locale === undefined ? createLocaleContext() : undefined
+    options.locale === undefined ? createEnglishLocale() : undefined
   const locale: LocaleContext = options.locale ?? ownedLocale!
   const counters = new Map<string, number>()
   const locks = new Set<string>()

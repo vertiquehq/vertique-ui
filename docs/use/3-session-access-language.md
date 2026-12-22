@@ -69,8 +69,14 @@ revoked. `context.begin(key)` and `context.end(key)` hold one command per resour
 
 ## Language, direction and time zone
 
+Omit `locale` for English with native number and date formatting. No catalogues or FormatJS runtime are loaded.
+Shared component defaults support text, `{name}` and `{count, number}`. Use full ICU in translations.
+To switch languages, supply your own `LocaleContext` or install `@vertique/ui-i18n`. If upgrading, move the
+`createLocaleContext` import from core to this package.
+
 ```ts
-import { createLocaleContext, createUiContext } from '@vertique/ui-core'
+import { createUiContext } from '@vertique/ui-core'
+import { createLocaleContext } from '@vertique/ui-i18n'
 
 const locale = createLocaleContext({
   languages: ['fi-FI', 'en'],
@@ -83,7 +89,7 @@ await locale.update({ languages: ['ar', 'en'], formatLocale: 'ar-EG' })   // ele
 ```
 
 - **English is the source text and the fallback.** A message without a translation shows English and the element stays usable.
-- **Messages are ICU MessageFormat**, formatted by [FormatJS](https://formatjs.github.io/) inside `@vertique/ui-core`. You need no
+- **Messages are ICU MessageFormat**, formatted by [FormatJS](https://formatjs.github.io/) inside `@vertique/ui-i18n`. You need no
   FormatJS of your own, but a host that already uses it can share its catalogues.
 - **Catalogues** are supplied with `load(namespace, language, signal)`, or short `overrides` keyed by language tag. A namespace is the
   first dotted segment of a message id: `table` in `table.filters.apply`.
@@ -92,6 +98,9 @@ await locale.update({ languages: ['ar', 'en'], formatLocale: 'ar-EG' })   // ele
 - **Direction** follows the language unless you set it. Elements use logical properties, so right-to-left needs no second stylesheet.
 
 ### Write your own messages
+
+The following example is application code that always uses the optional adapter. For a reusable component,
+keep the English default simple (for example, `Returns approved: {count, number}`) and put ICU plurals in the translation catalogue.
 
 Declare each message once at module level with `defineMessages`, then format it from an element or from the locale:
 

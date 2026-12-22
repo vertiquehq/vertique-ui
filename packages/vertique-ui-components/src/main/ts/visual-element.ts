@@ -1,11 +1,11 @@
-import { createLocaleContext } from '@vertique/ui-core';
+import { createEnglishLocale } from '@vertique/ui-core';
 import type { LocaleContext, MessageDescriptor, MessageValues, UiContext } from '@vertique/ui-core';
 import { VisualSession, type SessionTicket } from './visual-session.js';
 
 // An element that has no live context still shows its English text. The formatter holds no settings.
 let standalone: LocaleContext | undefined;
 function standaloneEnglish(): LocaleContext {
-  standalone ??= createLocaleContext({ languages: ['en'] });
+  standalone ??= createEnglishLocale();
   return standalone;
 }
 

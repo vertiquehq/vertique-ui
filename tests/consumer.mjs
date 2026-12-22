@@ -1,17 +1,17 @@
-// Clean-consumer check: pack the six runtime packages and the development helpers.
+// Clean-consumer check: pack the six default packages, optional i18n and the development helpers.
 // Only the separate test project can resolve the helpers.
 //
 //   node tests/consumer.mjs
 //
 // The consumer has no path aliases, no workspace links and no copy of the sources. The only
-// dependencies it is given are the shared `lit` runtime and the message formatter ui-core pins. Everything else a package needs must be inside
+// dependencies it is given are the shared `lit` runtime. Everything else a package needs must be inside
 // its tarball, so a missing file, a mismatched pack or an unbundled library fails the build.
 // Finally, the standalone hosts receive their own framework dependencies with the console removed.
 // Outputs live in tests/target, including tarballs, consumer, native and frameworks.
 
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
@@ -25,11 +25,9 @@ const root = resolve(here, '..')
 const target = join(here, 'target')
 const packed = join(target, 'tarballs')
 const output = join(target, 'consumer')
-const SLUGS = ['core', 'components', 'design', 'forms', 'table', 'console', 'testing']
+const SLUGS = ['core', 'components', 'design', 'forms', 'table', 'console', 'i18n', 'testing']
 const VERSION = '0.1.0'
 const SCOPE = '@vertique/'
-// The message formatter ui-core depends on. Like lit it is installed beside the packs, never bundled into them.
-const FORMATTER = '@formatjs/intl'
 
 const failures = []
 const check = (condition, message) => { if (!condition) failures.push(message) }
@@ -76,7 +74,7 @@ try {
     run('pnpm', ['pack', '--pack-destination', packed], dir)
     const tar = join(packed, 'vertique-ui-' + slug + '-' + VERSION + '.tgz')
     if (!existsSync(tar)) throw new Error('Expected pack ' + tar)
-    const folder = slug === 'testing' ? join(scratch, 'inspect-testing') : join(modules, SCOPE + 'ui-' + slug)
+    const folder = ['testing','i18n'].includes(slug) ? join(scratch, 'inspect-' + slug) : join(modules, SCOPE + 'ui-' + slug)
     await mkdir(folder, { recursive: true })
     run('tar', ['-xzf', tar, '--strip-components', '1', '-C', folder])
     const listing = run('tar', ['-tzf', tar]).trim().split('\n').map(line => line.replace(/^package\//, ''))
@@ -91,6 +89,8 @@ try {
     check(manifest.version === VERSION, label + ': unexpected version ' + manifest.version)
     check(!JSON.stringify(manifest).includes('workspace:'), label + ': unresolved workspace token')
     const runtime = { ...manifest.dependencies, ...manifest.peerDependencies, ...manifest.optionalDependencies }
+    check(!Object.keys(runtime).some(name => name === '@vertique/ui-i18n' || name.startsWith('@formatjs/') || name === 'intl-messageformat'),
+      label + ': unexpected localization dependency')
     check(!('@vertique/ui-build' in runtime), label + ': ui-build must be a development dependency only')
     if (slug === 'design' || slug === 'components') {
       const expected = slug === 'design' ? ['@vertique/ui-core'] : ['@vertique/ui-core', '@vertique/ui-design']
@@ -124,8 +124,6 @@ try {
           check(listing.includes(posix.join(posix.dirname(file), id)), label + ': ' + file + ' imports missing ' + id)
         } else if (id === 'lit' || id.startsWith('lit/')) {
           check(existsSync(join(root, 'node_modules/lit')), 'The shared lit runtime is not installed at the workspace root')
-        } else if (id === FORMATTER) {
-          check(manifest.dependencies?.[FORMATTER] !== undefined, label + ': ' + file + ' imports ' + id + ' without declaring it')
         } else if (id.startsWith(SCOPE + 'ui-')) {
           const [, owner, ...rest] = id.split('/')
           const sibling = manifests.get(owner.replace(/^ui-/, ''))
@@ -138,11 +136,9 @@ try {
       }
     }
     // Libraries bundled into dist have no business in a consumer's install: report any still listed.
-    const listed = Object.keys(manifest.dependencies ?? {}).filter(name => name !== 'lit' && name !== FORMATTER && !name.startsWith(SCOPE))
+    const listed = Object.keys(manifest.dependencies ?? {}).filter(name => name !== 'lit' && !name.startsWith(SCOPE))
     check(listed.length === 0, label + ': unexpected runtime dependencies ' + listed.join(', '))
   }
-  check(manifests.get('core')?.manifest.dependencies?.[FORMATTER] === (await json(join(root, 'packages/vertique-ui-core/package.json'))).dependencies?.[FORMATTER],
-    'ui-core must pin the message formatter')
   const designManifest = manifests.get('design')?.manifest
   check(designManifest?.exports?.['./theme.css'], 'ui-design must export ./theme.css')
   check(manifests.get('core')?.manifest.exports?.['./transport'], 'ui-core must export ./transport')
@@ -151,9 +147,6 @@ try {
   // 3. A server-side consumer: the transport compiles with no DOM types and runs with no DOM and no
   // Lit anywhere in the project.
   await writeFile(join(fixture, 'package.json'), '{"type":"module","private":true}')
-  // The package manager installs ui-core's pinned formatter beside it. The clean consumer gets the same files.
-  await mkdir(join(modules, '@formatjs'), { recursive: true })
-  await symlink(await realpath(join(root, 'packages/vertique-ui-core/node_modules', FORMATTER)), join(modules, FORMATTER), 'dir')
   await mkdir(join(fixture, 'headless'), { recursive: true })
   await cp(join(here, 'consumer/headless.ts'), join(fixture, 'headless/headless.ts'))
   await writeFile(join(fixture, 'headless/tsconfig.json'), JSON.stringify({
@@ -256,6 +249,14 @@ try {
   run(process.execPath, [tsc, '-p', '.'], testing)
   run(process.execPath, ['testing.js'], testing)
   if (failures.length) throw new Error('Consumer build failed:\n - ' + failures.join('\n - '))
+  assert.ok(!existsSync(join(modules, '@vertique/ui-i18n')))
+  await cp(manifests.get('i18n').folder, join(modules, '@vertique/ui-i18n'), { recursive: true })
+  run(process.execPath, ['--input-type=module', '-e', `
+    import {createLocaleContext} from '@vertique/ui-i18n'
+    const locale = createLocaleContext({languages:['fi'], overrides:{fi:{'shop.title':'Kauppa'}}})
+    if (locale.formatMessage({id:'shop.title', defaultMessage:'Shop'}) !== 'Kauppa') throw Error('Missing translation')
+    locale.dispose()
+  `], fixture)
   // Combine the declarations only after the standalone application and helper installs have passed.
   await cp(manifests.get('testing').folder, join(modules, '@vertique/ui-testing'), { recursive: true })
   const audit = {

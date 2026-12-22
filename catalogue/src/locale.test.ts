@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLocaleContext } from '@vertique/ui-core'
+import { createLocaleContext } from '@vertique/ui-i18n'
 import { stretch } from './locale.js'
 
 describe('the pseudo language', () => {

@@ -1,4 +1,4 @@
-import { createUiContext, defineMessages, type UiContext } from '@vertique/ui-core'
+import { createEnglishLocale, type LocaleContext, createUiContext, defineMessages, type UiContext } from '@vertique/ui-core'
 import { confirmAction, withUiContext, sharedStyles, icon } from '@vertique/ui-components'
 import { iconNames } from '@vertique/ui-design'
 
@@ -33,7 +33,23 @@ class InventoryCount extends withUiContext(HTMLElement) {
 }
 
 function session(capabilities: string[]): UiContext {
-  return createUiContext({ capabilities, request: async () => { throw Error('Unexpected request') } })
+  // The host can switch direction and language without installing the optional ICU adapter.
+  const listeners = new Set<() => void>()
+  let language = 'en'
+  const locale: LocaleContext = {
+    ...createEnglishLocale(),
+    get language() { return language },
+    get direction() { return language === 'ar' ? 'rtl' as const : 'ltr' as const },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    async update(settings) {
+      language = settings.languages?.[0] ?? 'en'
+      listeners.forEach(notify => notify())
+    },
+  }
+  return createUiContext({ capabilities, locale, request: async () => { throw Error('Unexpected request') } })
 }
 
 const first = session(['items.read'])

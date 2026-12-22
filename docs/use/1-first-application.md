@@ -25,10 +25,10 @@ An application makes four decisions. All of them live in one file, [`src/main.ts
 The example already links the workspace packages. Until registry publication, use the local archives for an external project.
 
 ```bash
-pnpm pack:foundation    # from the repository root, writes six archives to target/npm
+pnpm pack:foundation    # from the repository root, writes the archives to target/npm
 ```
 
-In a separate project, run `npm install /absolute/path/to/vertique-ui/target/npm/*.tgz` to install all six together. Importing a package registers nothing.
+In a separate project, run `npm install /absolute/path/to/vertique-ui/target/npm/vertique-ui-{core,components,design,forms,table,console}-*.tgz` to install all six together. Importing a package registers nothing.
 
 ## 2 · Load the theme
 

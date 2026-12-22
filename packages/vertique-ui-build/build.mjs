@@ -12,9 +12,6 @@ const foundation = '@vertique/'
 const CATALOGUE = 'messages.en.json'
 const assetRoot = pack => join(pack.dir, 'dist-java/META-INF/vertique-ui', pack.slug)
 const litImport = id => id === 'lit' || id.startsWith('lit/')
-// The message formatter is shared the same way: one runtime file in the core pack.
-const formatterImport = id => id === '@formatjs/intl'
-const sharedImport = id => litImport(id) || formatterImport(id)
 const subpath = entry => entry === 'index' ? '.' : './' + entry
 // Development tools are never runtime dependencies of a pack.
 const tools = ['ui-build', 'ui-testing']
@@ -23,7 +20,6 @@ const tools = ['ui-build', 'ui-testing']
 // sibling asset packs. Bind each Lit entry once, including lazy directive modules.
 // The foundation owns the shared runtime files.
 const runtime = new Map([
-  ['runtime-formatjs-intl', '@formatjs/intl'],
   ['runtime-lit', 'lit'],
   ['runtime-lit-async-directive', 'lit/async-directive.js'],
   ...['class-map', 'if-defined', 'live', 'repeat'].map(name =>
@@ -147,7 +143,7 @@ export async function buildPackages({ root, packages, version, elements = {}, na
           throw new Error('Unpublished package entry: ' + id)
         }
         path = '../' + slug + '/' + entry + '.js'
-      } else if (sharedImport(id)) {
+      } else if (litImport(id)) {
         const file = runtimeFile.get(id)
         if (file === undefined) throw new Error('Declare the shared runtime entry for ' + id)
         path = prefix + file + '.js'
@@ -178,7 +174,21 @@ export async function buildPackages({ root, packages, version, elements = {}, na
     const dist = join(dir, 'dist')
     const target = assetRoot(pack)
     await Promise.all([dist, target].map(path => rm(path, { force: true, recursive: true })))
-    await library(dir, entries, dist, id => sharedImport(id) || id.startsWith(foundation), [precompileMessages()])
+    const plugins = [precompileMessages()]
+    if (slug !== 'ui-i18n') plugins.push({
+      name: 'exclude-icu-runtime',
+      generateBundle(_, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== 'chunk') continue
+          for (const id of Object.keys(chunk.modules)) {
+            if (/node_modules\/(?:@formatjs|intl-messageformat)\//.test(id)) {
+              throw new Error(slug + ': unexpected bundled ICU dependency ' + id)
+            }
+          }
+        }
+      },
+    })
+    await library(dir, entries, dist, id => litImport(id) || id.startsWith(foundation), plugins)
     await writeCatalogue(pack, dist)
     assertPrecompiled(pack, dist)
     const program = declarations(pack)

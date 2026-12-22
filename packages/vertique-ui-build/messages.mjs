@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import ts from 'typescript'
+import { parse } from '@formatjs/icu-messageformat-parser'
 import { transform } from '@formatjs/ts-transformer'
 
 // Built-in messages are declared with `defineMessages` / `defineMessage`. The build
@@ -74,6 +75,10 @@ export function collectMessages(dir) {
         }
         if (typeof description !== 'string' || description.trim() === '') {
           problems.push(where + ': message ' + id + ' needs a description for translators')
+        }
+        // Core only needs literal, argument and unstyled number nodes.
+        if (parse(defaultMessage).some(node => node.type > 2 || (node.type === 2 && node.style))) {
+          problems.push(where + ': unsupported English default for ' + id)
         }
         const previous = found.get(id)
         if (previous && (previous.defaultMessage !== defaultMessage || previous.description !== description)) {

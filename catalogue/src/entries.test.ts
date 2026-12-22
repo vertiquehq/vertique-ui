@@ -7,7 +7,7 @@ const packages = new URL('../../packages/', import.meta.url)
 /** `@vertique/ui-core` and `@vertique/ui-core/transport` for every key of the export map, in the order declared. */
 function exported(): string[] {
   const names: string[] = []
-  for (const slug of ['core', 'design', 'components', 'forms', 'table', 'console']) {
+  for (const slug of ['core', 'i18n', 'design', 'components', 'forms', 'table', 'console']) {
     const pkg = JSON.parse(readFileSync(new URL(`vertique-ui-${slug}/package.json`, packages), 'utf8')) as { name: string; exports: Record<string, unknown> }
     for (const key of Object.keys(pkg.exports)) names.push(key === '.' ? pkg.name : `${pkg.name}/${key.slice(2)}`)
   }

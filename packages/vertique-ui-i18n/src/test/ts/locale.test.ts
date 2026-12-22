@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createLocaleContext } from '../../main/ts/locale.js'
-import type { CatalogueLoader, LocaleDiagnostic } from '../../main/ts/locale.js'
-import type { LocaleContext } from '../../main/ts/locale.js'
+import { createLocaleContext } from '../../main/ts/index.js'
+import type { CatalogueLoader, LocaleDiagnostic } from '../../main/ts/index.js'
+import type { LocaleContext } from '../../main/ts/index.js'
 import { lookupCandidates, lookupChain } from '../../main/ts/locale-resolve.js'
 
 afterEach(() => {
