@@ -33,7 +33,7 @@ function mount() {
     update()
   })
   form.addEventListener('vertique-form-dirty', event => {
-    app.dataset.dirty = String((event as CustomEvent).detail.dirty)
+    app.dataset.dirty = String(event.detail.dirty)
   })
   update()
   panel.replaceChildren(table, form, button('Validate', async () => { result.textContent = await validate(form) }))
