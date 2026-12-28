@@ -8,10 +8,12 @@ export type {
   ConsoleElement,
   ConsoleElementEventMap,
   ConsoleOverviewRefreshDetail,
+  ConsoleParamsChangedDetail,
   ConsoleViewSelectedDetail,
   ConsoleIntent,
   ConsoleOverviewCard,
   ConsoleRoute,
+  ConsoleRouteLimits,
   ConsoleSavedView,
   ConsoleSavedViewStore,
   ConsoleViewContainer

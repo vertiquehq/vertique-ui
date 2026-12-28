@@ -94,13 +94,24 @@ every action in its `requires`. A deep link to a view the person may not use loo
 ## 6 · Route
 
 The console either reads and writes the address under `basePath` (history routing) or, as the example does, leaves the address
-to you: set `activeView` and `params`, and listen to `vertique-view-selected`. Parameters are sanitised: at most eight, short, and
-names that look like secrets or cursors are dropped.
+to you: set `activeView` and `params`, and listen to `vertique-view-selected`. Parameters are sanitised: at most 16, each up to 256
+characters, and names that look like secrets or cursors are dropped.
+
+For a host with shorter URLs, set `shell.routeLimits = { maxParams: 8, maxValueLength: 128 }`.
+Either setting can be omitted. Set `maxParams: 0` to disable route parameters. Keep sensitive data out of URLs.
+
+When you route the view yourself, the console does not write the address. A view that changes only its parameters makes the console
+raise `vertique-params-changed` with `{ id, params, replace }`, where `params` are the cleaned parameters. Write them to your address and
+pass them back as `params`.
 
 ```ts
 shell.addEventListener('vertique-view-selected', (event) => {
   const { id, params } = (event as CustomEvent<{ id: string; params?: Record<string, string> }>).detail
   go(id, params ?? {})
+})
+shell.addEventListener('vertique-params-changed', (event) => {
+  const { id, params, replace } = (event as CustomEvent<{ id: string; params: Record<string, string>; replace: boolean }>).detail
+  go(id, params, replace)
 })
 window.addEventListener('popstate', apply)   // apply() sets shell.activeView and shell.params from the address
 ```

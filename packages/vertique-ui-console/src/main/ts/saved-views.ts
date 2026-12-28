@@ -1,4 +1,4 @@
-import type { ConsoleSavedView, ConsoleSavedViewStore } from './types.js'
+import type { ConsoleRouteLimits, ConsoleSavedView, ConsoleSavedViewStore } from './types.js'
 import { isSafeViewId } from './views.js'
 import { sanitizeParams, type Params } from './routing.js'
 
@@ -23,7 +23,7 @@ export function checkLabel(raw: unknown, existing: readonly ConsoleSavedView[], 
 }
 
 /** Drops malformed entries from host storage. Never trusts what it loads. */
-export function sanitizeSavedViews(raw: unknown): ConsoleSavedView[] {
+export function sanitizeSavedViews(raw: unknown, limits?: ConsoleRouteLimits): ConsoleSavedView[] {
   if (!Array.isArray(raw)) return []
   const result: ConsoleSavedView[] = []
   const ids = new Set<string>()
@@ -36,7 +36,7 @@ export function sanitizeSavedViews(raw: unknown): ConsoleSavedView[] {
     const label = checkLabel(item.label, [])
     if (!label.ok) continue
     ids.add(item.id)
-    result.push({ id: item.id, label: label.label, view: item.view, params: sanitizeParams(item.params) })
+    result.push({ id: item.id, label: label.label, view: item.view, params: sanitizeParams(item.params, limits) })
   }
   return result
 }

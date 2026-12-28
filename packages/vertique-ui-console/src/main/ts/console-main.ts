@@ -8,7 +8,7 @@ import { icon } from '@vertique/ui-components'
 import { shortcutLabel } from './keyboard.js'
 import type { MountStatus } from './mount-controller.js'
 import { figureText, describeFigure, freshness, visibleCards } from './overview.js'
-import { sanitizeParams, type Params } from './routing.js'
+import type { Params } from './routing.js'
 import { visibleSavedViews } from './saved-views.js'
 import type { SavedState } from './saved-views-controller.js'
 import type { ConsoleElementEventMap, ConsoleOverviewCard, ConsoleSavedView } from './types.js'
@@ -119,7 +119,7 @@ export function renderOverview(view: MainView): TemplateResult {
         : saved.length === 0
           ? html`<p class="small-note">${formatMessage(consoleMessages.savedNone)}</p>`
           : html`<ul class="chips">${saved.map((item) => html`<li class="chip">
-              <button class="chip-link" type="button" @click=${() => view.navigate(item.view, sanitizeParams(item.params))}>${icon('funnel')}<span>${item.label}</span></button>
+              <button class="chip-link" type="button" @click=${() => view.navigate(item.view, item.params)}>${icon('funnel')}<span>${item.label}</span></button>
               <button class="chip-remove" type="button" aria-label=${formatMessage(consoleMessages.removeAria, { name: item.label })} @click=${() => view.removeSaved(item)}>${icon('x')}<span class="vh">${formatMessage(consoleMessages.removeConfirm)}</span></button>
             </li>`)}</ul>`}
     </section>
@@ -134,7 +134,7 @@ export function renderCard(view: MainView, card: ConsoleOverviewCard): TemplateR
   const target = card.view
   const symbol = view.permitted.find((item) => item.id === target)?.icon ?? 'activity'
   const label = target
-    ? html`<button class="tile-link" type="button" @click=${() => view.navigate(target, sanitizeParams(card.params))}>${card.label}</button>`
+    ? html`<button class="tile-link" type="button" @click=${() => view.navigate(target, card.params)}>${card.label}</button>`
     : html`<strong class="tile-title">${card.label}</strong>`
   return html`<li class=${classMap({ tile: true, linked: target !== undefined, [`fig-${kind.kind}`]: true })}>
     <div class="tile-top">
