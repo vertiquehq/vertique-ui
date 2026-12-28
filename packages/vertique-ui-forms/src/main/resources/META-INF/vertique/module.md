@@ -57,7 +57,7 @@ Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. With `strictTemplates`, `$
 
 ### Server problems
 
-Pass the server's field errors as `issues` (pointer, type, arguments). The form shows each matched error once beside its editable field and focuses the first invalid control.
+Pass the server's field errors as `issues` (pointer, type, arguments). For both local validation and server issues, the form shows each matched error once beside its editable field and focuses the first invalid control.
 The summary keeps errors without a matching control, errors on supplied values and errors for custom renderers.
 
 ### Values the application supplies

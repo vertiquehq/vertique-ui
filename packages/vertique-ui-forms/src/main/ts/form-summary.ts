@@ -35,6 +35,9 @@ export function renderSummary(view: SummaryView, rendersFields = false): Templat
     const mode = pointer === undefined ? 'editable' : modeAt(env.modes, pointer)
     if (mode !== 'editable') supplied = true
     const field = id === undefined || pointer === undefined || !draft ? undefined : findField(draft, pointer)
+    // Only generated editable controls show errors inline. Keep root and object-row errors in the summary.
+    if (rendersFields && mode === 'editable' && field && pointer && read?.fieldAt.get(pointer) === id &&
+        (field.key !== undefined || field.node.kind !== 'object')) return
     const label = field && pointer !== undefined
       ? fieldLabel(env, pointer, field.key, field.node, rowNumber(draft as DraftState, pointer))
       : undefined
@@ -48,11 +51,6 @@ export function renderSummary(view: SummaryView, rendersFields = false): Templat
     for (const problem of view.problems) add(problem.fieldId, problem.pointer, describeProblem(env.messages, problem))
     for (const [id, list] of view.serverProblems) {
       const pointer = draft ? fieldPointer(draft, id) : undefined
-      // The root and object rows have no inline error slot. Custom renderers also need the summary.
-      if (rendersFields && draft && pointer && read.fieldAt.get(pointer) === id && modeAt(env.modes, pointer) === 'editable') {
-        const field = findField(draft, pointer)
-        if (field && (field.key !== undefined || field.node.kind !== 'object')) continue
-      }
       for (const problem of list) add(id, pointer, describeProblem(env.messages, problem))
     }
   }

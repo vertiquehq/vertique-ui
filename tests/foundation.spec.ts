@@ -137,6 +137,8 @@ test('a form validates in the browser, shows a server refusal on its field and s
   await page.getByRole('button', { name: 'Save item' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Fix the highlighted fields.' })).toBeVisible()
   await expect(name).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('vertique-form .field-error:visible')).toHaveCount(1)
+  await expect(page.locator('vertique-form').getByRole('alert')).toHaveCount(0)
   expect(posts()).toEqual([])
 
   // A rule only the server knows comes back as a problem and lands on the field.
