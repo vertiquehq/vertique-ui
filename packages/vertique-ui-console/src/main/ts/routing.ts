@@ -1,13 +1,17 @@
 import { isSafeViewId } from './views.js'
-import type { ConsoleIntent } from './types.js'
+import type { ConsoleIntent, ConsoleRouteLimits } from './types.js'
 
 const SEGMENT = /^[A-Za-z0-9._~-]+$/
 const PARAM_KEY = /^[a-z][A-Za-z0-9_-]{0,31}$/
 // Navigation state must never carry cursors, credentials, payloads or drafts.
 const SENSITIVE_KEY = /(cursor|token|secret|password|passwd|credential|payload|authorization|bearer|draft|session|idempotency|body|cookie)/i
 const CONTROL = /[\u0000-\u001f\u007f]/
-const MAX_PARAMS = 8
-const MAX_VALUE = 128
+const MAX_PARAMS = 16
+const MAX_VALUE = 256
+
+function bound(value: number | undefined, maximum: number): number {
+  return value !== undefined && Number.isInteger(value) && value >= 0 ? Math.min(value, maximum) : maximum
+}
 
 export type Params = Readonly<Record<string, string>>
 
@@ -51,14 +55,16 @@ export function parseLocation(base: string, pathname: string): ParsedLocation {
 }
 
 /** Keeps only allowlisted, bounded, non-sensitive string parameters. */
-export function sanitizeParams(raw: unknown): Params {
+export function sanitizeParams(raw: unknown, limits?: ConsoleRouteLimits): Params {
+  const maxParams = bound(limits?.maxParams, MAX_PARAMS)
+  const maxValueLength = bound(limits?.maxValueLength, MAX_VALUE)
   const result: Record<string, string> = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result
   const entries = Object.entries(raw as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   for (const [key, value] of entries) {
-    if (Object.keys(result).length >= MAX_PARAMS) break
+    if (Object.keys(result).length >= maxParams) break
     if (!PARAM_KEY.test(key) || SENSITIVE_KEY.test(key)) continue
-    if (typeof value !== 'string' || value === '' || value.length > MAX_VALUE || CONTROL.test(value)) continue
+    if (typeof value !== 'string' || value === '' || value.length > maxValueLength || CONTROL.test(value)) continue
     result[key] = value
   }
   return result
@@ -71,12 +77,12 @@ export function paramsToSearch(params: Params): string {
   return text === '' ? '' : `?${text}`
 }
 
-export function searchToParams(search: string): Params {
+export function searchToParams(search: string, limits?: ConsoleRouteLimits): Params {
   const raw: Record<string, string> = {}
   for (const [key, value] of new URLSearchParams(search)) {
     if (!(key in raw)) raw[key] = value
   }
-  return sanitizeParams(raw)
+  return sanitizeParams(raw, limits)
 }
 
 export function paramsEqual(a: Params, b: Params): boolean {
@@ -111,12 +117,13 @@ export function validateIntents(raw: unknown): ConsoleIntent[] {
 export function intentTarget(
   intent: ConsoleIntent,
   detail: unknown,
-  permittedIds: ReadonlySet<string>
+  permittedIds: ReadonlySet<string>,
+  limits?: ConsoleRouteLimits
 ): { view: string; params: Params } | undefined {
   if (!permittedIds.has(intent.view) || !detail || typeof detail !== 'object') return undefined
   const value = (detail as Record<string, unknown>)[intent.detail ?? intent.param]
   const text = typeof value === 'string' ? value : typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : undefined
   if (text === undefined) return undefined
-  const params = sanitizeParams({ [intent.param]: text })
+  const params = sanitizeParams({ [intent.param]: text }, limits)
   return Object.keys(params).length === 0 ? undefined : { view: intent.view, params }
 }

@@ -6,7 +6,7 @@ import { confirmAction } from '@vertique/ui-components'
 import type { FocusReturn } from './focus-return.js'
 import type { Params } from './routing.js'
 import { createSavedView, createSessionSavedViewStore, sanitizeSavedViews } from './saved-views.js'
-import type { ConsoleSavedView, ConsoleSavedViewStore } from './types.js'
+import type { ConsoleRouteLimits, ConsoleSavedView, ConsoleSavedViewStore } from './types.js'
 import { consoleMessages } from './messages.js'
 
 export type SavedState = 'loading' | 'ready' | 'unavailable'
@@ -20,6 +20,7 @@ export interface SavedViewsEnv {
   store(): ConsoleSavedViewStore | undefined
   /** The id of the selected destination, if there is one. */
   selectionId(): string | undefined
+  routeLimits(): ConsoleRouteLimits | undefined
   params(): Params
   say(text: string): void
 }
@@ -94,7 +95,7 @@ export class SavedViewsController {
       .then(
         (loaded) => {
           if (abort.signal.aborted) return
-          this.#setItems(sanitizeSavedViews(loaded))
+          this.#setItems(sanitizeSavedViews(loaded, this.#env.routeLimits()))
           this.#setState('ready')
         },
         () => {

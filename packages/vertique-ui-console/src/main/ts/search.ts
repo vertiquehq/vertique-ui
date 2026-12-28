@@ -1,5 +1,5 @@
 import type { FormatMessage, ViewDescriptor } from '@vertique/ui-core'
-import type { ConsoleCommand, ConsoleSavedView } from './types.js'
+import type { ConsoleRouteLimits, ConsoleCommand, ConsoleSavedView } from './types.js'
 import { OVERVIEW_ID, isSafeViewId } from './views.js'
 import { sanitizeParams, type Params } from './routing.js'
 import { consoleMessages } from './messages.js'
@@ -53,6 +53,7 @@ export function permittedCommands(
 }
 
 export interface BuildInput {
+  readonly routeLimits?: ConsoleRouteLimits | undefined
   readonly formatMessage: FormatMessage
   readonly destinations: readonly Pick<ViewDescriptor, 'id' | 'label' | 'group'>[]
   readonly saved: readonly ConsoleSavedView[]
@@ -86,7 +87,7 @@ export function buildEntries(input: BuildInput): SearchEntry[] {
       kind: 'saved',
       label: formatMessage(consoleMessages.openSaved, { name: saved.label }),
       keywords: [saved.label],
-      action: { type: 'navigate', view: saved.view, params: sanitizeParams(saved.params) }
+      action: { type: 'navigate', view: saved.view, params: sanitizeParams(saved.params, input.routeLimits) }
     })
   }
   for (const command of input.commands) {
@@ -99,7 +100,7 @@ export function buildEntries(input: BuildInput): SearchEntry[] {
       ...(command.group ? { group: command.group } : {}),
       keywords: command.keywords ?? [],
       action: command.view !== undefined
-        ? { type: 'navigate', view: command.view, params: sanitizeParams(command.params) }
+        ? { type: 'navigate', view: command.view, params: sanitizeParams(command.params, input.routeLimits) }
         : { type: 'run', run: run as () => void | Promise<void> }
     })
   }

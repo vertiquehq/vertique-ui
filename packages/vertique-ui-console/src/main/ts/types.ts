@@ -1,5 +1,13 @@
 import type { UiContext, ViewDescriptor } from '@vertique/ui-core'
 
+/** Optional per-console bounds on navigation state. */
+export interface ConsoleRouteLimits {
+  /** Maximum number of parameters, from 0 to 16. Defaults to 16. */
+  readonly maxParams?: number
+  /** Maximum value length in UTF-16 code units, from 0 to 256. Defaults to 256. */
+  readonly maxValueLength?: number
+}
+
 /** Route state the console keeps for the mounted view. Never contains data, cursors or credentials. */
 export interface ConsoleRoute {
   readonly view: string
@@ -72,13 +80,23 @@ export interface ConsoleViewSelectedDetail {
   readonly params?: Readonly<Record<string, string>>
 }
 
+/**
+ * Detail of `vertique-params-changed`: the view whose parameters changed, the cleaned parameters, and whether the
+ * host should replace the current history entry instead of adding one.
+ */
+export interface ConsoleParamsChangedDetail {
+  readonly id: string
+  readonly params: Readonly<Record<string, string>>
+  readonly replace: boolean
+}
+
 /** Detail of `vertique-overview-refresh`: the overview card whose refresh button was pressed. */
 export interface ConsoleOverviewRefreshDetail {
   readonly id: string
 }
 
 /**
- * Every event `<vertique-console>` fires. Both bubble and cross shadow boundaries. The console never fetches
+ * Every event `<vertique-console>` fires. All bubble and cross shadow boundaries. The console never fetches
  * for the host: it reports intent and the host answers.
  */
 export interface ConsoleElementEventMap {
@@ -87,6 +105,12 @@ export interface ConsoleElementEventMap {
    * move from the browser history carries only the id.
    */
   'vertique-view-selected': CustomEvent<ConsoleViewSelectedDetail>
+  /**
+   * Fires when a view changes only its parameters and the host routes the view (`activeView` is set), whether or not
+   * `basePath` is set. The host writes the parameters to its address. It does not fire when the view changes, when
+   * the parameters are unchanged, or when the console routes itself.
+   */
+  'vertique-params-changed': CustomEvent<ConsoleParamsChangedDetail>
   /** Fires when the person asks to refresh an overview card that is `refreshable`. */
   'vertique-overview-refresh': CustomEvent<ConsoleOverviewRefreshDetail>
 }
@@ -105,6 +129,8 @@ export interface ConsoleElement extends HTMLElement {
   userName?: string
   /** The name of the current workspace. */
   workspace?: string
+  /** Tighten navigation limits for this console. */
+  routeLimits?: ConsoleRouteLimits
   /** Route parameters of the current view. */
   params?: Readonly<Record<string, string>>
   /** Summary cards for the overview, supplied by the host. */

@@ -15,7 +15,7 @@ import {
 } from './routing.js'
 import { SavedViewsController } from './saved-views-controller.js'
 import type {
-  ConsoleCommand, ConsoleElementEventMap, ConsoleIntent, ConsoleOverviewCard, ConsoleRoute, ConsoleSavedViewStore
+  ConsoleCommand, ConsoleElementEventMap, ConsoleIntent, ConsoleOverviewCard, ConsoleRoute, ConsoleRouteLimits, ConsoleSavedViewStore
 } from './types.js'
 import {
   OVERVIEW_ID, normalizeViews, permittedViews, resolveSelection, type Selection
@@ -36,6 +36,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     basePath: { attribute: false },
     userName: { attribute: false },
     workspace: { attribute: false },
+    routeLimits: { attribute: false },
     params: { attribute: false },
     overview: { attribute: false },
     commands: { attribute: false },
@@ -60,6 +61,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
   declare basePath: string | undefined
   declare userName: string | undefined
   declare workspace: string | undefined
+  declare routeLimits: ConsoleRouteLimits | undefined
   declare params: Params | undefined
   declare overview: readonly ConsoleOverviewCard[] | undefined
   declare commands: readonly ConsoleCommand[] | undefined
@@ -103,6 +105,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     focusReturn: this.focusReturn,
     formatMessage: this.tr,
     live: () => this.liveContext() !== undefined,
+    routeLimits: () => this.routeLimits,
     store: () => this.savedViewStore,
     selectionId: () => this.selectionId(),
     params: () => this._params,
@@ -116,6 +119,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     permitted: () => this.permitted,
     permittedIds: () => this.permittedIds,
     saved: () => this.savedViews.items,
+    routeLimits: () => this.routeLimits,
     commands: () => this.commands,
     can: (action) => this.can(action),
     selectionId: () => this.selectionId(),
@@ -221,7 +225,8 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
       if (!changed.has('params')) this._params = NO_PARAMS
       if (this.activeView === undefined && this.isConnected) this.readLocation()
     }
-    if (changed.has('params') && this.params !== undefined) this._params = sanitizeParams(this.params)
+    if (changed.has('params') && this.params !== undefined) this._params = sanitizeParams(this.params, this.routeLimits)
+    else if (changed.has('routeLimits')) this._params = sanitizeParams(this._params, this.routeLimits)
     if (changed.has('intents')) {
       this.intentList = validateIntents(this.intents)
       this.syncIntentListeners()
@@ -315,11 +320,11 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     if (!parsed.inside) return
     this._invalidRoute = parsed.invalid
     this._requested = parsed.view
-    this._params = searchToParams(window.location.search)
+    this._params = searchToParams(window.location.search, this.routeLimits)
   }
 
   private syncHistory(): void {
-    if (this.base === undefined || !this.liveContext() || this._invalidRoute) return
+    if (this.base === undefined || this.activeView !== undefined || !this.liveContext() || this._invalidRoute) return
     const id = this.selectionId()
     if (id === undefined) return
     const parsed = parseLocation(this.base, window.location.pathname)
@@ -334,14 +339,15 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
   }
 
   /** Moves to a permitted destination. Everything else is ignored. */
-  private navigate(view: string, params: Params = NO_PARAMS, options: { replace?: boolean; focus?: boolean } = {}): void {
+  private navigate(view: string, params: unknown = NO_PARAMS, options: { replace?: boolean; focus?: boolean } = {}): void {
     if (!this.permittedIds.has(view)) return
-    const clean = sanitizeParams(params)
+    const clean = sanitizeParams(params, this.routeLimits)
     const changedView = this.selectionId() !== view
     if (!changedView && paramsEqual(clean, this._params)) { this.closeDrawer(false); return }
     this._requested = view
     this._invalidRoute = false
     this._params = clean
+    if (!changedView && this.activeView !== undefined) this.fire('vertique-params-changed', { id: view, params: clean, replace: options.replace === true })
     if (this.base !== undefined && this.activeView === undefined) {
       const url = `${viewPath(this.base, view)}${paramsToSearch(clean)}`
       if (options.replace) window.history.replaceState(null, '', url)
@@ -366,7 +372,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
         const detail = (event as CustomEvent).detail as unknown
         for (const intent of this.intentList) {
           if (intent.event !== name) continue
-          const target = intentTarget(intent, detail, this.permittedIds)
+          const target = intentTarget(intent, detail, this.permittedIds, this.routeLimits)
           if (target) { this.navigate(target.view, target.params); return }
         }
       }
@@ -381,7 +387,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
     const current = this.selectionId()
     const view = typeof detail.view === 'string' ? detail.view : current
     if (view === undefined) return
-    this.navigate(view, sanitizeParams(detail.params), { replace: detail.replace === true })
+    this.navigate(view, detail.params, { replace: detail.replace === true })
   }
 
   // ---- mounting --------------------------------------------------------
@@ -486,7 +492,7 @@ export class VertiqueConsole extends withUiContext(LitElement, (host, change) =>
       params: this._params,
       permitted: this.permitted,
       permittedIds: this.permittedIds,
-      saved: this.savedViews.items,
+      saved: this.savedViews.items.map(item => ({ ...item, params: sanitizeParams(item.params, this.routeLimits) })),
       hrefFor: (id, params) => this.hrefFor(id, params),
       navigate: (id, params) => this.navigate(id, params),
       closeDrawer: () => this.closeDrawer(true)

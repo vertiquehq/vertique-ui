@@ -20,16 +20,17 @@ Use it when an application has several views and wants one consistent frame. A s
 
 ### Element
 
-Call `registerConsole()` once. Properties: `context`, `views`, `activeView`, `params`, `basePath`, `userName`, `workspace`,
+Call `registerConsole()` once. Properties: `context`, `views`, `activeView`, `params`, `routeLimits`, `basePath`, `userName`, `workspace`,
 `overview`, `commands`, `savedViewStore`, `intents`, `linkFor`, `shortcuts`.
 
 ### Events
 
-`ConsoleElementEventMap` names every event with its detail type. Both bubble and cross shadow boundaries.
+`ConsoleElementEventMap` names every event with its detail type. All bubble and cross shadow boundaries.
 
 | Event | Detail | Fires |
 | --- | --- | --- |
 | `vertique-view-selected` | `ConsoleViewSelectedDetail` (`{ id, params? }`) | The selected view changes. A change from the browser history carries only `id`. |
+| `vertique-params-changed` | `ConsoleParamsChangedDetail` (`{ id, params, replace }`) | A view changes only its parameters while the host routes the view (`activeView` is set), whether or not `basePath` is set. `params` are the cleaned parameters; `replace` is true when the view asked to replace the history entry. Not raised when the view changes, when the parameters are unchanged, or when the console routes itself. |
 | `vertique-overview-refresh` | `ConsoleOverviewRefreshDetail` (`{ id }`) | The person presses refresh on a `refreshable` overview card. |
 
 ### Framework types
@@ -52,9 +53,23 @@ Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. With `strictTemplates`, `$
 
 ### Routing
 
-The host owns routing. Either set `activeView` and `params` and listen to `vertique-view-selected`, or give `basePath` and let the
-console build links. The container passed to a view has `route` and raises `vertique-route-change` for a parameter-only change.
-`vertique-view-selected` fires only when the view itself changes.
+The host owns routing. Either set `activeView` and `params` and listen to `vertique-view-selected` and `vertique-params-changed`, or
+give `basePath` and let the console build links. The container passed to a view has `route` and raises `vertique-route-change` for a
+parameter-only change. `vertique-view-selected` fires only when the view itself changes.
+
+Parameters are string values the console cleans before it uses them: at most 16, each 1 to 256 characters without a control
+character. It drops the rest in key order, and drops any name that looks like a secret, cursor or draft. A view asks to change
+them with a bubbling `vertique-navigate` event `{ params, replace }`.
+
+Set `routeLimits` to tighten either limit for one console. `maxParams` accepts 0–16 and `maxValueLength`
+accepts 0–256 UTF-16 code units. Zero disables parameters. Missing or invalid settings use the corresponding maximum.
+Replace the object to change limits. Tightening them cleans the current route without emitting a navigation request.
+Increasing them leaves dropped values out until the host supplies them again.
+
+With `activeView` set, the host owns the address: the console writes nothing to the URL or the history, whether or not `basePath`
+is set, and raises `vertique-params-changed` `{ id, params, replace }` when a view changes only its parameters. Write the cleaned
+`params` to your address, replacing the entry when `replace` is true, and pass them back as `params`. With `basePath` set and
+`activeView` not set, the console writes the address itself and raises no such event.
 
 ### Views and access
 

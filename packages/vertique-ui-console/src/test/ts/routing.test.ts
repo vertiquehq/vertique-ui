@@ -54,15 +54,19 @@ describe('sanitizeParams', () => {
     expect(sanitizeParams({
       cursor: 'abc', pageToken: 'x', apiToken: 'x', password: 'x', secret: 'x', payload: '{}', draft: 'x', authorization: 'x', sessionId: 'x',
       'Bad Key': 'x', __proto__: 'x', '1abc': 'x',
-      long: 'x'.repeat(129), ctrl: 'a\nb', empty: '', num: 5 as unknown as string, obj: {} as unknown as string, ok: 'yes'
+      long: 'x'.repeat(257), ctrl: 'a\nb', empty: '', num: 5 as unknown as string, obj: {} as unknown as string, ok: 'yes'
     })).toEqual({ ok: 'yes' })
   })
 
-  it('caps the number of params deterministically', () => {
+  it('keeps sixteen params and drops the rest in key order', () => {
     const raw: Record<string, string> = {}
     for (let i = 0; i < 20; i += 1) raw[`k${String(i).padStart(2, '0')}`] = 'v'
     const result = sanitizeParams(raw)
-    expect(Object.keys(result)).toEqual(['k00', 'k01', 'k02', 'k03', 'k04', 'k05', 'k06', 'k07'])
+    expect(Object.keys(result)).toEqual(Array.from({ length: 16 }, (_, i) => `k${String(i).padStart(2, '0')}`))
+  })
+
+  it('keeps a 256-character value and drops a 257-character one', () => {
+    expect(sanitizeParams({ edge: 'x'.repeat(256), over: 'x'.repeat(257) })).toEqual({ edge: 'x'.repeat(256) })
   })
 
   it('rejects non-objects', () => {
@@ -113,7 +117,7 @@ describe('intents', () => {
   })
 
   it('ignores missing, empty, unsafe or oversized values', () => {
-    for (const detail of [undefined, null, {}, { orderId: '' }, { orderId: 1.5 }, { orderId: {} }, { orderId: 'x'.repeat(200) }, { orderId: 'a\nb' }]) {
+    for (const detail of [undefined, null, {}, { orderId: '' }, { orderId: 1.5 }, { orderId: {} }, { orderId: 'x'.repeat(257) }, { orderId: 'a\nb' }]) {
       expect(intentTarget(intent, detail, allowed)).toBeUndefined()
     }
     expect(intentTarget(intent, { orderId: 7 }, allowed)).toEqual({ view: 'orders', params: { order: '7' } })
@@ -122,5 +126,25 @@ describe('intents', () => {
   it('defaults the detail key to the param name', () => {
     const plain = { event: 'x-picked', view: 'orders', param: 'order' }
     expect(intentTarget(plain, { order: 'abc' }, allowed)).toEqual({ view: 'orders', params: { order: 'abc' } })
+  })
+})
+
+describe('per-console route limits', () => {
+  it('counts valid entries in key order and applies the same limits on reload', () => {
+    const limits = { maxParams: 2, maxValueLength: 3 }
+    const params = { z: 'end', a: 'long', c: 'ok', b: '123', token: 'no' }
+    expect(sanitizeParams(params, limits)).toEqual({ b: '123', c: 'ok' })
+    expect(searchToParams(paramsToSearch(params), limits)).toEqual({ b: '123', c: 'ok' })
+    expect(sanitizeParams(params)).toEqual({ a: 'long', b: '123', c: 'ok', z: 'end' })
+  })
+
+  it('never exceeds the defaults and can disable parameters', () => {
+    const params = Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['k' + i, 'v']))
+    for (const value of [-1, 0.5, NaN, Infinity, 999]) {
+      const limits = { maxParams: value, maxValueLength: value }
+      expect(Object.keys(sanitizeParams({ ...params, a: 'x'.repeat(257) }, limits))).toHaveLength(16)
+      expect(sanitizeParams({ a: 'x'.repeat(257) }, limits)).toEqual({})
+    }
+    expect(sanitizeParams(params, { maxParams: 0 })).toEqual({})
   })
 })

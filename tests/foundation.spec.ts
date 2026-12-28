@@ -193,6 +193,94 @@ test('back and forward follow the console route under the prefix', async ({ app 
   expect(new URL(page.url()).origin).toBe(host.origin)
 })
 
+// Host-routed use: the host sets `activeView` and keeps the address itself. These journeys start from the
+// console-routed page, switch the console to host routing the way a host would, and watch what it reports and
+// whether it touches the address. Calls to the history API are counted from before the switch.
+async function hostRoute({ page }: Fixture, mode: 'host with basePath' | 'host without basePath' | 'console') {
+  await page.evaluate(m => {
+    const w = window as any
+    w.writes = [] as string[]
+    for (const name of ['pushState', 'replaceState'] as const) {
+      const original = history[name].bind(history)
+      history[name] = (...args: Parameters<History['pushState']>) => { w.writes.push(name); original(...args) }
+    }
+    w.paramEvents = [] as unknown[]
+    w.selectedEvents = [] as unknown[]
+    document.addEventListener('vertique-params-changed', event => {
+      w.paramEvents.push({ detail: (event as CustomEvent).detail, bubbles: event.bubbles, composed: event.composed })
+    })
+    document.addEventListener('vertique-view-selected', event => w.selectedEvents.push((event as CustomEvent).detail))
+    const shell = document.querySelector('vertique-console') as any
+    if (m !== 'console') {
+      if (m === 'host without basePath') shell.basePath = undefined
+      shell.activeView = 'items'
+    }
+  }, mode)
+}
+
+/** Raises the request a view raises, from its own container, and waits for the console to settle. */
+const requestNavigate = (page: Page, detail: unknown) => page.evaluate(async d => {
+  const shell = document.querySelector('vertique-console') as any
+  shell.shadowRoot.querySelector('.view-root').dispatchEvent(new CustomEvent('vertique-navigate', { bubbles: true, detail: d }))
+  await shell.updateComplete
+}, detail)
+
+const paramEvents = (page: Page) => page.evaluate(() => (window as any).paramEvents as { detail: unknown; bubbles: boolean; composed: boolean }[])
+const historyWrites = (page: Page) => page.evaluate(() => (window as any).writes as string[])
+
+test('a host-routed console reports a parameter-only change with the cleaned parameters', async ({ app }) => {
+  const { page } = app
+  await openItems(app)
+  await hostRoute(app, 'host without basePath')
+  await requestNavigate(page, { params: { range: '7d', outcome: 'FAILURE,DENIED', cursor: 'abc', long: 'x'.repeat(257), 'Bad Key': 'x' }, replace: true })
+  await requestNavigate(page, { params: { range: '7d', outcome: 'FAILURE', q: 'x'.repeat(256) } })
+  expect(await paramEvents(page)).toEqual([
+    { detail: { id: 'items', params: { outcome: 'FAILURE,DENIED', range: '7d' }, replace: true }, bubbles: true, composed: true },
+    { detail: { id: 'items', params: { outcome: 'FAILURE', q: 'x'.repeat(256), range: '7d' }, replace: false }, bubbles: true, composed: true },
+  ])
+})
+
+test('the parameter event follows the host routing, not basePath', async ({ app }) => {
+  const { page } = app
+  const event = (params: Record<string, string>) => [{ detail: { id: 'items', params, replace: false }, bubbles: true, composed: true }]
+  // Host-routed with basePath: the event is raised and the console writes no address, now or after the render.
+  await openItems(app)
+  await hostRoute(app, 'host with basePath')
+  await requestNavigate(page, { params: { range: '1h' } })
+  expect.soft(await historyWrites(page), 'host-routed with basePath: history writes').toEqual([])
+  expect.soft(pathOf(page), 'host-routed with basePath: address').toBe(prefix + 'items')
+  expect.soft(await paramEvents(page), 'host-routed with basePath: events').toEqual(event({ range: '1h' }))
+  // Host-routed without basePath: the same.
+  await openItems(app)
+  await hostRoute(app, 'host without basePath')
+  await requestNavigate(page, { params: { range: '1h' } })
+  expect.soft(await historyWrites(page), 'host-routed without basePath: history writes').toEqual([])
+  expect.soft(pathOf(page), 'host-routed without basePath: address').toBe(prefix + 'items')
+  expect.soft(await paramEvents(page), 'host-routed without basePath: events').toEqual(event({ range: '1h' }))
+  // Console-routed: the console writes the address and raises no event.
+  await openItems(app)
+  await hostRoute(app, 'console')
+  await requestNavigate(page, { params: { range: '1h' } })
+  expect.soft(await historyWrites(page), 'console-routed: history writes').toEqual(['pushState'])
+  expect.soft(pathOf(page), 'console-routed: address').toBe(prefix + 'items?range=1h')
+  expect.soft(await paramEvents(page), 'console-routed: events').toEqual([])
+})
+
+test('no parameter event for a view change or unchanged parameters', async ({ app }) => {
+  const { page } = app
+  await openItems(app)
+  await hostRoute(app, 'host with basePath')
+  // Parameters that clean to the current (empty) ones change nothing.
+  await requestNavigate(page, { params: { cursor: 'abc', 'Bad Key': 'x' } })
+  await requestNavigate(page, { params: {} })
+  // A change of view with new parameters is a view selection and nothing else.
+  await requestNavigate(page, { view: 'edit', params: { id: 'it-1' } })
+  expect(await page.evaluate(() => (window as any).selectedEvents)).toEqual([{ id: 'edit', params: { id: 'it-1' } }])
+  // The same parameters on the same view again.
+  await requestNavigate(page, { params: { id: 'it-1' } })
+  expect(await paramEvents(page)).toEqual([])
+})
+
 // The negative control. Proves the policy is enforced and the checks above can fail: a page that breaks the
 // policy three ways must report violations, run no inline code, and be left unstyled by the inline style.
 test('a page that breaks the policy is refused and the violations are seen', async ({ page }) => {
@@ -303,4 +391,43 @@ test('a form shows, hides and leaves out the values the application supplies', a
     valid: true,
     value: { tenant: 't-1', country: 'SE', note: 'from renderer', lines: [{ code: 'A-1', qty: 1 }] }
   })
+})
+
+test('host limits apply to input, live changes and view requests without echoing host updates', async ({ app }) => {
+  const { page } = app
+  await openItems(app)
+  await hostRoute(app, 'host with basePath')
+  const routes = await page.evaluate(async () => {
+    const shell = document.querySelector('vertique-console') as any
+    shell.routeLimits = { maxParams: 2, maxValueLength: 3 }
+    shell.params = { a: 'long', b: '123', c: 'ok', d: 'end' }
+    await shell.updateComplete
+    const container = shell.shadowRoot.querySelector('.view-root')
+    const before = container.route.params
+    shell.routeLimits = { maxParams: 1, maxValueLength: 2 }
+    await shell.updateComplete
+    return [before, container.route.params]
+  })
+  expect(routes).toEqual([{ b: '123', c: 'ok' }, { c: 'ok' }])
+  const oversized = Object.fromEntries(Array.from({ length: 16 }, (_, i) => ['a' + i, 'long']))
+  await requestNavigate(page, { params: { ...oversized, b: 'hi', c: 'ok' }, replace: true })
+  expect(await paramEvents(page)).toEqual([
+    { detail: { id: 'items', params: { b: 'hi' }, replace: true }, bubbles: true, composed: true }
+  ])
+  expect(await historyWrites(page)).toEqual([])
+})
+
+test('console-owned history uses the same limits on navigation and Back', async ({ app }) => {
+  const { page } = app
+  await openItems(app)
+  await page.evaluate(async () => {
+    const shell = document.querySelector('vertique-console') as any
+    shell.routeLimits = { maxParams: 1, maxValueLength: 2 }
+    await shell.updateComplete
+    history.replaceState(null, '', '?a=long&b=ok&c=no')
+  })
+  await requestNavigate(page, { params: { a: 'x', b: 'y' } })
+  expect(new URL(page.url()).search).toBe('?a=x')
+  await page.goBack()
+  await expect.poll(() => new URL(page.url()).search).toBe('?b=ok')
 })

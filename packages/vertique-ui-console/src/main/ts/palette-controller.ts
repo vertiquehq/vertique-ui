@@ -7,7 +7,7 @@ import type { FocusReturn } from './focus-return.js'
 import type { Params } from './routing.js'
 import { visibleSavedViews } from './saved-views.js'
 import { buildEntries, moveIndex, permittedCommands, rankEntries, type SearchEntry } from './search.js'
-import type { ConsoleCommand, ConsoleSavedView } from './types.js'
+import type { ConsoleRouteLimits, ConsoleCommand, ConsoleSavedView } from './types.js'
 import { consoleMessages } from './messages.js'
 
 /** What the palette reads from the console and the actions it may ask for. */
@@ -18,6 +18,7 @@ export interface PaletteEnv {
   permitted(): readonly ViewDescriptor[]
   permittedIds(): ReadonlySet<string>
   saved(): readonly ConsoleSavedView[]
+  routeLimits(): ConsoleRouteLimits | undefined
   commands(): readonly ConsoleCommand[] | undefined
   can(action: string): boolean
   /** The id of the selected destination, if there is one. */
@@ -92,6 +93,7 @@ export class PaletteController {
         formatMessage: (descriptor, values) => env.formatMessage(descriptor, values),
         destinations: env.permitted(),
         saved: visibleSavedViews(env.saved(), openable),
+        routeLimits: env.routeLimits(),
         commands: permittedCommands(env.commands(), openable, (action) => env.can(action)),
         canSaveCurrent: env.selectionId() !== undefined
       }),
