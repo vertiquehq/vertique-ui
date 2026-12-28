@@ -25,7 +25,7 @@ export interface SummaryView {
 
 const CONTROLS = 'input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])'
 
-export function renderSummary(view: SummaryView): TemplateResult | typeof nothing {
+export function renderSummary(view: SummaryView, rendersFields = false): TemplateResult | typeof nothing {
   const { env, draft, read, prefix } = view
   const items: Array<{ id?: number; label?: string; message: string }> = []
   let supplied = false
@@ -48,6 +48,11 @@ export function renderSummary(view: SummaryView): TemplateResult | typeof nothin
     for (const problem of view.problems) add(problem.fieldId, problem.pointer, describeProblem(env.messages, problem))
     for (const [id, list] of view.serverProblems) {
       const pointer = draft ? fieldPointer(draft, id) : undefined
+      // The root and object rows have no inline error slot. Custom renderers also need the summary.
+      if (rendersFields && draft && pointer && read.fieldAt.get(pointer) === id && modeAt(env.modes, pointer) === 'editable') {
+        const field = findField(draft, pointer)
+        if (field && (field.key !== undefined || field.node.kind !== 'object')) continue
+      }
       for (const problem of list) add(id, pointer, describeProblem(env.messages, problem))
     }
   }

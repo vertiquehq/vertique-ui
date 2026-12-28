@@ -144,6 +144,7 @@ test('a form validates in the browser, shows a server refusal on its field and s
   await page.getByRole('button', { name: 'Save item' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Not saved' })).toBeVisible()
   await expect(name).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('vertique-form').getByRole('alert')).toHaveCount(0)
   expect(posts()).toHaveLength(1)
 
   // A valid draft goes out once, with the money amount still a string.
@@ -352,6 +353,17 @@ test('a form shows, hides and leaves out the values the application supplies', a
     valid: true,
     value: { tenant: 't-1', country: 'FI', region: 'North', note: 'Ship soon', history: ['Created'], address: { city: 'Oulu' }, lines: [{ code: 'A-1', qty: 3 }] }
   })
+
+  // Only the unlocated error belongs in the summary.
+  await page.evaluate(() => {
+    (window as any).suppliedForm.form.issues = [
+      { pointer: '/note', type: 'minLength', args: { value: 20 } },
+      { type: 'required' }
+    ]
+  })
+  await expect(form.locator('.field-error:visible')).toContainText('20 characters')
+  await expect(form.getByRole('alert').getByRole('listitem')).toHaveCount(1)
+  await expect(form.getByRole('alert')).not.toContainText('20 characters')
 
   // A server problem on the hidden tenant stays in the summary without a link, and says why.
   await page.evaluate(() => { (window as any).suppliedForm.form.issues = [{ pointer: '/tenant', type: 'required' }] })
