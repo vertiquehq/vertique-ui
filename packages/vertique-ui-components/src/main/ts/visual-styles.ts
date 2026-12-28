@@ -445,7 +445,7 @@ export const sharedCss: string = `
     color: var(--vq-muted);
     text-align: start;
   }
-  th {
+  th:not([scope='row']) {
     padding: 0.625rem 0.75rem;
     border-block-end: 1px solid var(--vq-line-strong);
     color: var(--vq-muted);
@@ -455,12 +455,17 @@ export const sharedCss: string = `
     text-transform: uppercase;
     white-space: nowrap;
   }
+  th[scope='row'],
   td {
     padding: 0.75rem;
     border-block-end: 1px solid var(--vq-line);
     vertical-align: top;
     overflow-wrap: anywhere;
   }
+  th[scope='row'] {
+    text-align: start;
+  }
+  tbody tr:hover th[scope='row'],
   tbody tr:hover td {
     background: var(--vq-soft);
   }
