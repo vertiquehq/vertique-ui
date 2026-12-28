@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-java/
+target/
+coverage/
+storybook-static/
+test-results/
+playwright-report/
+.DS_Store
+*.log

@@ -1,0 +1,28 @@
+{
+  "name": "@vertique/example",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vertique/ui-components": "workspace:*",
+    "@vertique/ui-console": "workspace:*",
+    "@vertique/ui-i18n": "workspace:*",
+    "@vertique/ui-core": "workspace:*",
+    "@vertique/ui-design": "workspace:*",
+    "@vertique/ui-forms": "workspace:*",
+    "@vertique/ui-table": "workspace:*",
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "vite": "8.4.4",
+    "@vertique/ui-testing": "workspace:*"
+  }
+}

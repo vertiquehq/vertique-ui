@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "compiled",
+    "rootDir": ".",
+    "types": []
+  },
+  "files": ["angular.ts"],
+  "include": [],
+  "angularCompilerOptions": { "strictTemplates": true, "compilationMode": "full" }
+}

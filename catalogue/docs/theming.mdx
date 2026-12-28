@@ -1,0 +1,30 @@
+import { Meta, Canvas } from '@storybook/addon-docs/blocks'
+import * as Foundations from '../stories/foundations.stories'
+
+<Meta title="Foundations/Theme and brand" />
+
+# Theme and brand
+
+You change the look by setting `--vq-theme-<token>` on any ancestor. There is no theme object, no build step and no component to wrap.
+
+```css
+[data-brand='ember'] {
+  --vq-theme-primary: light-dark(#b3440f, #ee8a57);
+  --vq-theme-on-primary: light-dark(#ffffff, #1c0d05);
+  --vq-theme-radius: 0.125rem;
+}
+:root { color-scheme: light dark; }
+```
+
+- **Write every colour as a `light-dark()` pair.** The pair resolves where the colour is used, from the `color-scheme` that reaches it.
+- **Mode comes from `color-scheme`**, set by the page. A theme never sets it.
+- **Keep `light-dark()` in your build output.** A lowered CSS target rewrites it to one mode. Target Chrome 123, Firefox 120 and Safari 17.5 or later.
+- **Check contrast in both modes.** Text 4.5:1, control boundaries and focus 3:1, on every surface they appear on.
+
+## Compare
+
+<Canvas of={Foundations.ThemesSideBySide} />
+
+## Measure
+
+<Canvas of={Foundations.TokenValues} />

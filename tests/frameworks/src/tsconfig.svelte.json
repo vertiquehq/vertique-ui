@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["Editor.svelte", "data.ts", "svelte.ts"]
+}

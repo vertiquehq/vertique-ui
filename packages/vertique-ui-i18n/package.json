@@ -1,0 +1,24 @@
+{
+  "name": "@vertique/ui-i18n",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "NOTICE",
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@vertique/ui-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@formatjs/intl": "6.2.3"
+  }
+}

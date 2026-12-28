@@ -1,0 +1,27 @@
+{
+  "name": "@vertique/ui-design",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "NOTICE",
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./theme.css": "./dist/theme.css"
+  },
+  "dependencies": {
+    "@vertique/ui-core": "0.1.0"
+  },
+  "devDependencies": {
+    "lucide": "1.94.0"
+  }
+}

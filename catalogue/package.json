@@ -1,0 +1,29 @@
+{
+  "name": "@vertique/catalogue",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "storybook": "storybook dev -p 6006 --no-open --disable-telemetry",
+    "build": "storybook build --disable-telemetry",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.0.7",
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/web-components-vite": "11.0.7",
+    "@vertique/ui-components": "workspace:*",
+    "@vertique/ui-console": "workspace:*",
+    "@vertique/ui-i18n": "workspace:*",
+    "@vertique/ui-core": "workspace:*",
+    "@vertique/ui-design": "workspace:*",
+    "@vertique/ui-forms": "workspace:*",
+    "@vertique/ui-table": "workspace:*",
+    "lit": "3.3.3",
+    "storybook": "11.0.7",
+    "vite": "8.4.4",
+    "@vertique/ui-testing": "workspace:*"
+  }
+}
