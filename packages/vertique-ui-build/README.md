@@ -91,3 +91,13 @@ checkPortability({
 The checker compiles every typed export, except the framework entries, and each optional example under strict NodeNext rules. Each example lists the only imports it may use. A peer requirement, missing declaration or reachable third-party type fails the check. A dependency used only by the runtime implementation is fine. Each framework entry is audited by its own rule: only `import type` statements, with its framework as the only external import.
 
 During migration, omit `strict` and supply a reviewed `baseline` mapping entry names to arrays of dependency names and fingerprints. Each fingerprint covers the paths and comment-free declarations leading to the dependency. A changed file on that path requires review even if the vendor import stayed the same. Compare the packed declarations before accepting any change. Remove obsolete entries. Strict mode accepts no exceptions.
+
+## Component catalogues and framework hosts
+
+Import `catalogueConfig` from `@vertique/ui-build/authoring` in the Storybook main file. Pass absolute package
+directories and story globs relative to that file. Build the components first to include their manifests.
+The host supplies Storybook, the Web Components Vite framework, Docs and Accessibility addons.
+
+For Vue, pass `isVertiqueElement` as the template compiler's `isCustomElement`. For Angular, compile with
+`ngc` and add `angularLinker(transformAsync, linker)` to Vite using Babel's transform and the Angular
+compiler's Babel linker. The build tool adds no framework runtime to your component.

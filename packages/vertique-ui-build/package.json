@@ -9,10 +9,12 @@
   },
   "exports": {
     ".": "./index.mjs",
+    "./authoring": "./authoring.mjs",
     "./portability": "./portability.mjs"
   },
   "files": [
-    "*.mjs"
+    "*.mjs",
+    "*.d.mts"
   ],
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "3.5.23",

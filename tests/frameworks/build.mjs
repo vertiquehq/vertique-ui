@@ -7,19 +7,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import vue from '@vitejs/plugin-vue'
 import { build } from 'vite'
 
-// Angular libraries are partially compiled. Link them ahead of time so the browser needs no JIT.
-const linkAngular = {
-  name: 'link-angular',
-  enforce: 'pre',
-  async transform(code, id) {
-    if (!id.includes('/@angular/') || !code.includes('ɵɵngDeclare')) return
-    const result = await transformAsync(code, {
-      filename: id, plugins: [linker], configFile: false, babelrc: false,
-    })
-    if (!result?.code) throw Error('Could not link ' + id)
-    return result.code
-  },
-}
+import { angularLinker, isVertiqueElement } from '@vertique/ui-build/authoring'
 
 // A host that imports a framework entry has that framework installed beside the packed packages.
 // Make the same true here, so the entry's own `import type ... from 'react'` resolves.
@@ -133,9 +121,9 @@ export async function buildFrameworks(fixture, target) {
     await build({
       root, base: './', configFile: false, publicDir: false, logLevel: 'warn',
       plugins: [
-        name === 'angular' && linkAngular,
+        name === 'angular' && angularLinker(transformAsync, linker),
         name === 'svelte' && svelte({ configFile: false }),
-        name === 'vue' && vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('vertique-') } } }),
+        name === 'vue' && vue({ template: { compilerOptions: { isCustomElement: isVertiqueElement } } }),
       ],
       build: { target: 'es2022', outDir: join(target, name), emptyOutDir: true, assetsInlineLimit: 0 },
     })
