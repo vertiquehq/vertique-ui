@@ -1,7 +1,7 @@
 # Optional UI internationalization
 
 Install `@vertique/ui-i18n` alongside `@vertique/ui-core` for language switching, translated catalogues and ICU messages.
-For a Java host add `dev.vertique:vertique-ui-i18n` and select `ui-i18n` in `UiAssets.of`. The pack requires `ui-core`.
+For a Java host add `dev.vertique.ui:vertique-ui-i18n` and select `ui-i18n` in `UiAssets.of`. The pack requires `ui-core`.
 Both distributions bundle FormatJS inside the optional package.
 
 ```ts
