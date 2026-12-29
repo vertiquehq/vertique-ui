@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project child.project.url.inherit.append.path="false" xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
 
     <modelVersion>4.0.0</modelVersion>
@@ -12,6 +12,18 @@
     <name>Vertique UI</name>
     <description>Parent and reactor of the Vertique UI asset packs: prebuilt browser modules served from the class path by Java applications</description>
 
+    <url>https://vertique.dev/ui/</url>
+    <developers>
+        <developer>
+            <name>Vertique contributors</name>
+            <url>https://github.com/vertiquehq/vertique-ui/graphs/contributors</url>
+        </developer>
+    </developers>
+    <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/vertiquehq/vertique-ui.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/vertiquehq/vertique-ui.git</developerConnection>
+        <url>https://github.com/vertiquehq/vertique-ui</url>
+    </scm>
     <licenses>
         <license>
             <name>MIT</name>
