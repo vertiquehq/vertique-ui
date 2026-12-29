@@ -2,7 +2,7 @@
 
 > **Status:** Alpha
 > **Package:** `@vertique/ui-core` (and `@vertique/ui-core/transport`)
-> **Artifact:** `dev.vertique:vertique-ui-core`
+> **Artifact:** `dev.vertique.ui:vertique-ui-core`
 > **Depends on:** No runtime packages
 
 The runtime every other UI package shares: the context a host hands to elements, English defaults and a locale interface, view and element

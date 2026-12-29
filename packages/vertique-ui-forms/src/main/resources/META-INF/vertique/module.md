@@ -2,7 +2,7 @@
 
 > **Status:** Alpha
 > **Package:** `@vertique/ui-forms`
-> **Artifact:** `dev.vertique:vertique-ui-forms`
+> **Artifact:** `dev.vertique.ui:vertique-ui-forms`
 > **Depends on:** `@vertique/ui-core`, `@vertique/ui-components`, `lit`
 
 `<vertique-form>`: an accessible, validated form generated from a JSON Schema, with hints for labels and widgets.

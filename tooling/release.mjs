@@ -54,7 +54,9 @@ function maven(id) {
   const pom = read(dir + '/pom.xml')
   assert.equal(pom.match(/<version>([^<]+)<\/version>/)?.[1], version)
   assert.ok(pom.includes('<artifactId>' + id + '</artifactId>'))
-  const path = 'maven/dev/vertique/' + id + '/' + version
+  const group = 'dev.vertique.ui'
+  assert.equal(pom.match(/<groupId>([^<]+)<\/groupId>/)?.[1], group, id)
+  const path = 'maven/' + group.replaceAll('.', '/') + '/' + id + '/' + version
   mkdirSync(join(output, path), { recursive: true })
   const base = id + '-' + version
   const prefix = path + '/' + base
