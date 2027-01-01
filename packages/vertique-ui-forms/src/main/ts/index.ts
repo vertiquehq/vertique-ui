@@ -45,3 +45,4 @@ export type { JsonObject } from './schema-values.js'
 export type {
   FilterBinding, FilterControl, FilterController, FilterOptions, FilterValidator, SummaryEntry
 } from './filter-types.js'
+export { createFilterController } from './filter-controller.js'
