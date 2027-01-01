@@ -2,7 +2,7 @@
 
 > **Status:** Alpha
 > **Package:** `@vertique/ui-console`
-> **Artifact:** `dev.vertique:vertique-ui-console`
+> **Artifact:** `dev.vertique.ui:vertique-ui-console`
 > **Depends on:** `@vertique/ui-core`, `@vertique/ui-components`, `lit`
 
 `<vertique-console>`: an application shell with navigation, an overview, search and commands, a place to mount your views, and

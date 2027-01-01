@@ -18,17 +18,17 @@ Give every UI artifact the **same version**. A mixed set is rejected at start-up
 
 <dependencies>
   <dependency>
-    <groupId>dev.vertique</groupId>
+    <groupId>dev.vertique.ui</groupId>
     <artifactId>vertique-ui-console</artifactId>
     <version>${vertique.ui.version}</version>
   </dependency>
   <dependency>
-    <groupId>dev.vertique</groupId>
+    <groupId>dev.vertique.ui</groupId>
     <artifactId>vertique-ui-table</artifactId>
     <version>${vertique.ui.version}</version>
   </dependency>
   <dependency>
-    <groupId>dev.vertique</groupId>
+    <groupId>dev.vertique.ui</groupId>
     <artifactId>vertique-ui-forms</artifactId>
     <version>${vertique.ui.version}</version>
   </dependency>

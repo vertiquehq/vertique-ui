@@ -26,7 +26,7 @@ jobs:
           java-version: '25'
       - name: Verify the standalone workspace
         run: |
-          npm install --global pnpm@10.34.10
+          npm install --global --ignore-scripts pnpm@10.34.10
           pnpm install --frozen-lockfile
           pnpm typecheck
           pnpm test
@@ -47,3 +47,26 @@ jobs:
         run: |
           pnpm exec playwright install --with-deps chromium webkit firefox
           VERTIQUE_BROWSERS=chromium,webkit,firefox pnpm test:browser
+      - name: Assemble both channels and rehearse npm offline
+        run: |
+          npm install --global --ignore-scripts npm@11.19.0
+          node tooling/release.mjs
+          digest=$(sha256sum target/release/candidate.json | cut -d' ' -f1)
+          node tooling/npm-release.mjs rehearse target/release "$GITHUB_SHA" "$digest"
+          echo "Candidate for $GITHUB_SHA · SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install final tarballs outside the workspace
+        run: |
+          project=$(mktemp -d)
+          npm install --prefix "$project" --no-audit --no-fund --ignore-scripts "$PWD"/target/release/npm/*.tgz
+          cd "$project"
+          node --input-type=module <<'JS'
+          for (const name of ['core', 'i18n', 'design', 'components', 'forms', 'table', 'console', 'testing', 'build']) {
+            await import('@vertique/' + 'ui-' + name)
+          }
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: ui-candidate
+          path: target/release/
+          if-no-files-found: error

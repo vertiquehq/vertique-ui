@@ -53,3 +53,7 @@ Use a topic branch and target `main`. Explain the problem, what changed, how you
 checks you could not run. Include a small example for a new API. Leave generated builds and local
 credentials out of Git. Submit only code you have the right to contribute under the [MIT License](LICENSE)
 and retain the notices for third-party material.
+
+## Maintainer releases
+
+Follow the [release checklist](RELEASING.md) to rehearse both distribution channels.

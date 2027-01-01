@@ -2,7 +2,7 @@
 
 > **Status:** Alpha
 > **Package:** `@vertique/ui-table`
-> **Artifact:** `dev.vertique:vertique-ui-table`
+> **Artifact:** `dev.vertique.ui:vertique-ui-table`
 > **Depends on:** `@vertique/ui-core`, `@vertique/ui-components`, `lit`
 
 `<vertique-table>`: a table whose order, filters and paging belong to the server. The element renders the rows it is given and

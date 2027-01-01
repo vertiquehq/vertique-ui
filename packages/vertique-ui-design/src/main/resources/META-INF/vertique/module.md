@@ -2,7 +2,7 @@
 
 > **Status:** Alpha
 > **Package:** `@vertique/ui-design` (and `@vertique/ui-design/theme.css`)
-> **Artifact:** `dev.vertique:vertique-ui-design`
+> **Artifact:** `dev.vertique.ui:vertique-ui-design`
 > **Depends on:** `@vertique/ui-core`
 
 The design tokens, the default theme stylesheet and the icon set the other packages draw with.

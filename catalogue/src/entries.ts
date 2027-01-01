@@ -82,7 +82,7 @@ export const SNIPPETS: readonly Snippet[] = [
         heading: '1 · Add the jars',
         code: [
           '<dependency>',
-          '  <groupId>dev.vertique</groupId>',
+          '  <groupId>dev.vertique.ui</groupId>',
           '  <artifactId>vertique-ui-console</artifactId>',
           '  <version>${vertique.ui.version}</version>',
           '</dependency>'

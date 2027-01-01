@@ -2,7 +2,7 @@
 
 > **Status:** Alpha
 > **Package:** `@vertique/ui-components`
-> **Artifact:** `dev.vertique:vertique-ui-components`
+> **Artifact:** `dev.vertique.ui:vertique-ui-components`
 > **Depends on:** `@vertique/ui-core`, `@vertique/ui-design`
 
 Build a context-aware element with the browser's own DOM or your preferred renderer. Importing the package registers no elements.
