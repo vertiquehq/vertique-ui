@@ -36,7 +36,40 @@ function created(input: HTMLButtonElement): FilterControl {
 
 `FilterOptions` combines these fields with the host context, schema and optional typed
 validators. `FilterController` describes scoped validation, clearing issues and reading
-`FilterBinding` and `SummaryEntry` snapshots. These are currently types only.
+`FilterBinding` and `SummaryEntry` snapshots. Create one controller per bar and supply a bounded
+JSON schema with an object root. Use distinct nodes for each property. Schema patterns stay inert.
+Use trusted synchronous validators for constraints such as ordered endpoints.
+
+```ts
+import { createFilterController } from '@vertique/ui-forms'
+
+const filters = createFilterController({ context, schema, controls: [created(button)] })
+const controlId = button.id
+const { ids } = filters.bindings(controlId)
+button.id = ids.input
+button.setAttribute('aria-describedby', ids.description + ' ' + ids.error)
+function apply() {
+  const values = readFilters()
+  const valid = filters.validate(values)
+  renderFeedback(filters.bindings(controlId), filters.summary())
+  if (valid) submit(values)
+  else if (filters.bindings(controlId).invalid) filters.focusFirstInvalid()
+  else summaryElement.focus()
+}
+```
+
+Call `clear()` on edit and reset. Validate one control only when focus leaves the entire group,
+including any popover. Render its messages as text and update `aria-invalid` on the editable input.
+On Apply validate the full bar, including each custom control's native validity. Link matched
+summary entries to controls and leave unmatched feedback in the focusable summary.
+Re-read snapshots on locale changes. The controller does not subscribe or own the context.
+
+For a current decoded 400 call `applyIssues(problem)`. Match query parameters separately from
+body pointers. Pass `binding.issues` to a composite control to preserve each parameter name.
+Never display wire prose. Track the applied request token separately from a draft revision.
+An edit, even one later reverted, prevents old feedback from binding. Allow the current read to
+finish without moving focus. A retry or page cannot reattach an edited draft. Check session
+identity and handle access revocation before ignoring stale responses.
 
 ### Element
 
