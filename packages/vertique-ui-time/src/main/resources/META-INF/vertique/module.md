@@ -6,16 +6,25 @@
 > **Depends on:** `@vertique/ui-core`
 
 Use the range types to keep the operator’s selection separate from the bounds sent to a list.
-Both the root and `/range` entries are safe to import without a browser. This initial package
-provides declarations only. Neither entry registers elements or installs a time provider.
+Both the root and `/range` entries are safe to import without a browser. Neither entry registers elements or installs a time provider.
 
 ```ts
-import type { RangeInput, Selection } from '@vertique/ui-time/range'
+import { createTimeService, timeFor, weekStart, type RangeInput, type Selection } from '@vertique/ui-time/range'
 
+// The host installs the optional provider and owns hostLocale and its disposal.
+const time = await createTimeService({
+  fallback: async () => (await import('temporal-polyfill/implementation')).Temporal
+}).catch(() => {
+  showLocalizedTimeWarning()
+  return timeFor(hostLocale)
+})
+const locale = time.withLocale(hostLocale)
 const selection: Selection = { field: 'created', preset: '24h' }
 const input: RangeInput = {
-  selection, now: '2027-01-02T12:00:00Z', timeZone: 'UTC', firstDayOfWeek: 1
+  selection, now: '2027-01-02T12:00:00Z', timeZone: locale.timeZone, firstDayOfWeek: weekStart(locale)
 }
+const result = time.resolveRange(input)
+if (result.ok) list(result.range)
 ```
 
 A `Day` is a calendar date. An `Instant` includes a UTC designator or offset. Keep up to six
@@ -26,3 +35,17 @@ Reuse resolved bounds when paging. Sample the clock again when starting a new li
 `TimeService` describes synchronous calculations after initialization. The optional
 `TimeOptions.fallback` loads a compatible Temporal namespace for its host. The public types
 require ES2023 and DOM declarations and do not require ambient Temporal types.
+
+Initialize once before mounting. Native Temporal wins. Without a compatible native namespace,
+the factory invokes the optional loader once and rejects with `TimeConfigurationError` on failure.
+Pass the **returned locale** to the UI context. Passing the original loses the fallback on older
+engines. The facade forwards locale updates and subscriptions. It never changes globals.
+Without civil support, `timeFor` still supports exact Custom instants, elapsed durations and Any.
+A failed resolution must block submission. Never treat it as an unrestricted search.
+
+`wallTime` converts an instant to local time. `toInstant` accepts a date, T and a 24-hour time
+with optional seconds. An overlap uses the earlier instant. A gap moves forward by the offset
+change. Retain untouched instants separately. Both methods return `undefined` on invalid or
+unavailable conversion. Wire timestamps require seconds and Z or an offset up to ±18:00.
+UTC years must fall between 0001 and 9999. Calendar periods use the configured zone and
+the ISO weekday returned by `weekStart`. An explicit weekday from 1 through 7 overrides locale data.

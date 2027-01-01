@@ -689,6 +689,7 @@ export function createLocaleContext(options: LocaleOptions = {}): DisposableLoca
 
   const context: DisposableLocaleContext = {
     get language() { return current.language },
+    get formatLocale() { return current.formatLocale },
     get direction() { return current.direction },
     get timeZone() { return current.timeZone },
     formatMessage: formatText,
