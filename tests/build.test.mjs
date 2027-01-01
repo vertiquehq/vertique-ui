@@ -9,7 +9,8 @@ import test from 'node:test'
 import { pathToFileURL } from 'node:url'
 
 const packed = join(import.meta.dirname, 'target/tarballs')
-const archive = 'vertique-ui-build-0.1.0.tgz'
+const version = JSON.parse(await readFile(join(import.meta.dirname, '../package.json'), 'utf8')).version
+const archive = `vertique-ui-build-${version}.tgz`
 const json = async file => JSON.parse(await readFile(file, 'utf8'))
 
 async function installBuilder(root) {
@@ -24,7 +25,7 @@ async function installBuilder(root) {
   execFileSync('pnpm', ['install', '--ignore-scripts', '--prefer-offline'], { cwd: root, stdio: 'inherit' })
   const pkg = await json(join(root, 'node_modules/@vertique/ui-build/package.json'))
   assert.equal(pkg.name, '@vertique/ui-build')
-  assert.equal(pkg.version, '0.1.0')
+  assert.equal(pkg.version, version)
   assert.deepEqual(pkg.dependencies, {
     '@formatjs/icu-messageformat-parser': '3.5.23', '@formatjs/cli': '6.24.7', '@formatjs/ts-transformer': '4.5.3', typescript: '6.0.3', vite: '8.4.4',
   })
@@ -46,7 +47,7 @@ async function writeSample(root, { source, exports, customElements = 'dist/custo
     },
   }))
   await writeFile(join(dir, 'package.json'), JSON.stringify({
-    name: '@sample/sample-ui', version: '0.1.0', type: 'module',
+    name: '@sample/sample-ui', version, type: 'module',
     exports: exports ?? { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
     ...customElements && { customElements },
   }))
@@ -68,7 +69,7 @@ test('packed ui-build builds a typed element without a foundation workspace or L
   const packages = readPackages(root, { scope: '@sample', npmOnly: [] })
   assert.deepEqual([...packages.keys()], ['sample-ui'])
   const options = {
-    root, packages, version: '0.1.0', elements: { 'sample-ui': { 'sample-item': 'index' } }, names: ['sample-ui'],
+    root, packages, version, elements: { 'sample-ui': { 'sample-item': 'index' } }, names: ['sample-ui'],
   }
 
   await buildPackages(options)
@@ -93,7 +94,7 @@ test('packed ui-build builds a typed element without a foundation workspace or L
   assert.deepEqual(bytes, await readFile(entry))
   const lines = (await readFile(join(assets, 'manifest.properties'), 'utf8')).trim().split('\n')
   assert.deepEqual(Object.fromEntries(lines.map(line => line.split('='))), {
-    format: '1', name: 'sample-ui', version: '0.1.0', coreMajor: '0',
+    format: '1', name: 'sample-ui', version, coreMajor: '0',
     'sha256.index.js': createHash('sha256').update(bytes).digest('hex'),
   })
 
@@ -111,7 +112,7 @@ test('Java assets link lazy imports and refuse runtime paths that cannot be chec
   const packages = readPackages(root, { scope: '@sample' })
   const sample = packages.get('sample-ui')
   const options = {
-    root, packages, version: '0.1.0', elements: { 'sample-ui': { 'sample-item': 'index' } },
+    root, packages, version, elements: { 'sample-ui': { 'sample-item': 'index' } },
   }
   const entry = sample.entries.index
   const source = await readFile(entry, 'utf8')
@@ -128,9 +129,9 @@ export const lazy = async () => (await import('lit')).nothing
   await writeFile(entry, source + 'export const lazy = (path: string) => import(path)')
   await assert.rejects(() => buildPackages(options), /non-literal/i)
   for (const [id, range, error] of [
-    ['@vertique/ui-core', '^0.1.0', /Unpinned/],
-    ['@vertique/ui-build', '0.1.0', /Development tool/],
-    ['@vertique/ui-testing', '0.1.0', /Development tool/],
+    ['@vertique/ui-core', '^' + version, /Unpinned/],
+    ['@vertique/ui-build', version, /Development tool/],
+    ['@vertique/ui-testing', version, /Development tool/],
   ]) {
     sample.pkg.dependencies = { [id]: range }
     await assert.rejects(() => buildPackages(options), error)
@@ -171,7 +172,7 @@ async function buildDocumented(t, options = {}) {
   const { readPackages, buildPackages } = await installBuilder(root)
   const dir = await writeSample(root, { source: documented, ...options })
   const packages = readPackages(root, { scope: '@sample' })
-  const config = { root, packages, version: '0.1.0', elements: { 'sample-ui': { 'sample-item': 'index' } }, names: ['sample-ui'] }
+  const config = { root, packages, version, elements: { 'sample-ui': { 'sample-item': 'index' } }, names: ['sample-ui'] }
   return { dir, run: (change = {}) => buildPackages({ ...config, ...change }) }
 }
 
@@ -329,7 +330,7 @@ test('the build fails when an English default message would ship as text', async
   })
   const packages = readPackages(root, { scope: '@sample', npmOnly: [] })
   await assert.rejects(
-    () => buildPackages({ root, packages, version: '0.1.0', names: ['sample-ui'], elements: {} }),
+    () => buildPackages({ root, packages, version, names: ['sample-ui'], elements: {} }),
     /defaultMessage is still text in .*index\.js/)
   assert.ok(existsSync(dir))
 })

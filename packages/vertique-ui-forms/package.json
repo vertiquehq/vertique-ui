@@ -2,7 +2,7 @@
   "name": "@vertique/ui-forms",
   "private": true,
   "license": "MIT",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -24,8 +24,8 @@
     }
   },
   "dependencies": {
-    "@vertique/ui-core": "0.1.0",
-    "@vertique/ui-components": "0.1.0",
+    "@vertique/ui-core": "0.1.1",
+    "@vertique/ui-components": "0.1.1",
     "lit": "3.3.3"
   },
   "customElements": "dist/custom-elements.json"
