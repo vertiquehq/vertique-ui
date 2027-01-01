@@ -3,7 +3,16 @@
 Build a form from the JSON Schema your API already provides. Show validation errors beside the fields
 that caused them. Keep the router, sign-in flow and design system your application already uses.
 
-**MIT · Alpha preview · Build from source.** Packages are not yet published to npm or Maven Central.
+**MIT · Alpha** · [Documentation](https://vertique.dev/ui/docs/) · [Releases](https://github.com/vertiquehq/vertique-ui/releases)
+
+Install the form and its context from [npm](https://www.npmjs.com/package/@vertique/ui-forms).
+
+```sh
+npm install @vertique/ui-core @vertique/ui-forms
+```
+
+Java applications can [serve the prebuilt assets](docs/use/4-serve-from-java.md) from
+[Maven Central](https://central.sonatype.com/artifact/dev.vertique.ui/vertique-ui-forms) without a Node build.
 
 ## Try it locally
 

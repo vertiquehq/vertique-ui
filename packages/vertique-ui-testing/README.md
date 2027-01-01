@@ -1,21 +1,25 @@
 # @vertique/ui-testing
 
 Use this development dependency in tests and Storybook. It has no Java asset pack.
-During private review, run `pnpm build && pnpm pack:foundation` in the workspace.
+Install it with `npm install --save-dev @vertique/ui-testing`.
+
+## Test a local build
+
+Run `pnpm build && pnpm pack:foundation` in the workspace.
 For a separate pnpm 10 project, copy the three tarballs listed below from
 `target/npm` into the project root. Merge these entries into the root
-`package.json` and run `pnpm install`. The overrides resolve the unpublished
+`package.json` and run `pnpm install`. The overrides resolve the matching
 transitive dependencies from the local files.
 
 ```json
 {
   "devDependencies": {
-    "@vertique/ui-testing": "file:./vertique-ui-testing-0.1.0.tgz"
+    "@vertique/ui-testing": "file:./vertique-ui-testing-0.1.1.tgz"
   },
   "pnpm": {
     "overrides": {
-      "@vertique/ui-design@0.1.0": "file:./vertique-ui-design-0.1.0.tgz",
-      "@vertique/ui-core@0.1.0": "file:./vertique-ui-core-0.1.0.tgz"
+      "@vertique/ui-design@0.1.1": "file:./vertique-ui-design-0.1.1.tgz",
+      "@vertique/ui-core@0.1.1": "file:./vertique-ui-core-0.1.1.tgz"
     }
   }
 }

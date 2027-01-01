@@ -64,6 +64,21 @@ test('an explicit mode on the page switches the whole document', async ({ app })
 })
 
 for (const mode of ['light', 'dark'] as const) {
+  test(`row headings share cell dividers and hover fill in ${mode} mode`, async ({ app: { page } }) => {
+    await page.emulateMedia({ colorScheme: mode })
+    await page.getByRole('navigation', { name: 'Console navigation' }).getByRole('link', { name: 'Items', exact: true }).click()
+    const row = page.getByRole('table', { name: 'Items' }).locator('tbody tr').first()
+    const heading = row.getByRole('rowheader')
+    const cell = row.getByRole('cell').first()
+    for (const property of ['border-bottom', 'padding', 'vertical-align']) {
+      const expected = await cell.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property)
+      await expect(heading).toHaveCSS(property, expected, { timeout: 1000 })
+    }
+    await cell.hover()
+    const fill = await cell.evaluate(el => getComputedStyle(el).backgroundColor)
+    await expect(heading).toHaveCSS('background-color', fill)
+  })
+
   test(`an accent sheet from the host restyles nested shadow roots in ${mode} mode and leaving it restores the defaults`, async ({ app }) => {
     const { page, host, tokens } = app
     await page.emulateMedia({ colorScheme: mode })

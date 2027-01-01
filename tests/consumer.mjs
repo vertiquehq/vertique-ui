@@ -26,7 +26,7 @@ const target = join(here, 'target')
 const packed = join(target, 'tarballs')
 const output = join(target, 'consumer')
 const SLUGS = ['core', 'components', 'design', 'forms', 'table', 'console', 'i18n', 'testing']
-const VERSION = '0.1.0'
+const VERSION = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version
 const SCOPE = '@vertique/'
 
 const failures = []

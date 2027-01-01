@@ -34,6 +34,23 @@ For each of those nine packages open Settings → Trusted publishing → GitHub 
 
 ## Subsequent releases and recovery
 
+Before staging, sign in to npm as a maintainer and check each package separately.
+
+```sh
+for package in \
+  @vertique/ui-core @vertique/ui-i18n @vertique/ui-design \
+  @vertique/ui-components @vertique/ui-forms @vertique/ui-table \
+  @vertique/ui-console @vertique/ui-testing @vertique/ui-build
+do
+  echo "$package"
+  npm trust list "$package" || break
+done
+```
+
+Each entry must name `vertiquehq/vertique-ui`, `npm-stage.yml` and `npm-production`.
+The CLI prints `stage publish` for the single staging permission. Stop if any entry is missing,
+has extra permissions or could not be read.
+
 Run **Stage reviewed npm packages** on main with the Foundation run ID and digest. The GitHub-hosted job requests provenance. Approve each staged package separately. If a batch stops, inspect the staged and published versions first. Supply a single missing suffix such as `forms` to the workflow or as the last CLI argument. Never replace a published version. Stop on any digest mismatch.
 
 After both registries publish, run `node tooling/npm-release.mjs verify candidate "$sha" "$digest"` to compare anonymous downloads to the approved hashes. Install all nine exact versions in a fresh project without credentials and repeat the import check from CI. Verify the Central files and a fresh Java consumer before creating the signed-off version tag at the approved commit and announcing availability.

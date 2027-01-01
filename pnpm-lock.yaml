@@ -142,19 +142,19 @@ importers:
   packages/vertique-ui-components:
     dependencies:
       '@vertique/ui-core':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-core
       '@vertique/ui-design':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-design
 
   packages/vertique-ui-console:
     dependencies:
       '@vertique/ui-components':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-components
       '@vertique/ui-core':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-core
       lit:
         specifier: 3.3.3
@@ -165,7 +165,7 @@ importers:
   packages/vertique-ui-design:
     dependencies:
       '@vertique/ui-core':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-core
     devDependencies:
       lucide:
@@ -175,10 +175,10 @@ importers:
   packages/vertique-ui-forms:
     dependencies:
       '@vertique/ui-components':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-components
       '@vertique/ui-core':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-core
       lit:
         specifier: 3.3.3
@@ -187,7 +187,7 @@ importers:
   packages/vertique-ui-i18n:
     dependencies:
       '@vertique/ui-core':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-core
     devDependencies:
       '@formatjs/intl':
@@ -197,10 +197,10 @@ importers:
   packages/vertique-ui-table:
     dependencies:
       '@vertique/ui-components':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-components
       '@vertique/ui-core':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-core
       lit:
         specifier: 3.3.3
@@ -213,7 +213,7 @@ importers:
   packages/vertique-ui-testing:
     dependencies:
       '@vertique/ui-design':
-        specifier: 0.1.0
+        specifier: 0.1.1
         version: link:../vertique-ui-design
 
   tests/frameworks:

@@ -1,6 +1,6 @@
 # @vertique/ui-build
 
-Use this Node package as a development dependency when building a component library. It ships as JavaScript and runs before any components have been compiled. It has no Java artifact. The current review version is private and unpublished.
+Use this Node package as a development dependency when building a component library. It ships as JavaScript and runs before any components have been compiled. It has no Java artifact. Install it with `npm install --save-dev @vertique/ui-build`.
 
 ## Build a component package
 

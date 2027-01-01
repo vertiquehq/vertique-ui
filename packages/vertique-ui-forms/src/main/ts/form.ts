@@ -766,7 +766,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
       edit: this.#edit
     }
     return html`<div class="form" part="form">
-      ${renderSummary(this.#summaryView(env, read))}
+      ${renderSummary(this.#summaryView(env, read), !slotted)}
       ${slotted
         ? html`<slot name="renderer"></slot>`
         : renderObject(view, draft.root, '', true)}
