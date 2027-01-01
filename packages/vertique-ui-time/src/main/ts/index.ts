@@ -1,7 +1,7 @@
 export type * from './range.js'
 
 import type { UiContext } from '@vertique/ui-core'
-import type { Day } from './range.js'
+import type { Bounds, Day, Field, Instant, Preset, Selection, Standard } from './range.js'
 
 export interface CalendarElementEventMap {
   'vertique-date-change': CustomEvent<{ value: Day }>
@@ -40,13 +40,41 @@ export interface DateFieldElement extends HTMLElement {
 
 export interface DateTimeFieldElement extends DateFieldElement {}
 
+export { registerTimeRangePicker } from './time-range-picker.js'
+
+export interface TimeRangePickerElementEventMap {
+  'vertique-time-range-change': CustomEvent<{ selection: Selection; resolvedRange: Bounds }>
+  'vertique-time-zone-change': CustomEvent<{ timeZone: string }>
+}
+
+/** Hosts reflect committed changes. A pending custom edit blocks outer submission. */
+export interface TimeRangePickerElement extends HTMLElement {
+  context: UiContext
+  fields: readonly Field[]
+  presets?: readonly (Standard | Preset | 'custom')[]
+  defaultPreset?: string
+  anyTime?: boolean
+  min?: Day
+  max?: Day
+  fixedBounds?: Readonly<Record<string, Bounds>>
+  now?: () => Instant
+  firstDayOfWeek?: number
+  timeZones?: readonly string[]
+  selection?: Selection
+  resolvedRange?: Bounds
+  issues?: readonly { parameter: string; message: string }[]
+  checkValidity(): boolean
+  focus(): void
+}
+
 declare global {
   interface HTMLElementTagNameMap {
+    'vertique-time-range-picker': TimeRangePickerElement
     'vertique-calendar': CalendarElement
     'vertique-date-field': DateFieldElement
     'vertique-date-time-field': DateTimeFieldElement
   }
-  interface HTMLElementEventMap extends CalendarElementEventMap {}
+  interface HTMLElementEventMap extends CalendarElementEventMap, TimeRangePickerElementEventMap {}
 }
 
 /** Fetch and register the calendar only when a host needs to show it. */

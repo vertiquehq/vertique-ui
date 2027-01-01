@@ -1,8 +1,6 @@
-import { scan, timeHost } from './time-host.js'
+import { calendarURL, scan, timeHost } from './time-host.js'
 import { test as base, expect, type Page, type Route } from '@playwright/test'
-import { readFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
-import { classpathRoot, serve } from './hosts.js'
+import { serve } from './hosts.js'
 
 const script = `
 const assets = document.querySelector('meta[name="vertique-ui-assets"]').content
@@ -74,18 +72,6 @@ window.ready = (async () => {
   Object.assign(stamp, { context, name: 'at', label: 'Start time', defaultValue: value, value })
 })()
 `
-
-// Follow the literal dynamic import in the pack. Other hashed chunks may load at startup.
-async function calendarURL(url: string) {
-  const directory = classpathRoot('time')
-  for (const file of await readdir(directory)) {
-    if (!file.endsWith('.js')) continue
-    const source = await readFile(join(directory, file), 'utf8')
-    const chunk = source.match(/import\(\s*['"](\.\/[^'"]+\.js)['"]\s*\)/)?.[1]
-    if (chunk) return new URL(chunk, url + 'vertique-ui/ui-time/').href
-  }
-  throw Error('Missing calendar import in the time pack')
-}
 
 interface Fields {
   open(loader?: string): Promise<void>

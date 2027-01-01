@@ -1,7 +1,9 @@
+import { readFile, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { classpathHost, prefix, rowsHostScript } from './hosts.js'
+import { classpathHost, classpathRoot, prefix, rowsHostScript } from './hosts.js'
 
 // The optional host provider is a separate module, never a dependency of the tested packs.
 async function provider() {
@@ -13,6 +15,18 @@ async function provider() {
   const bundle = Array.isArray(result) ? result[0] : result
   if (!bundle || !('output' in bundle)) throw Error('Expected the Temporal module')
   return bundle.output[0].code
+}
+
+// Follow the literal dynamic import in the pack. Other hashed chunks may load at startup.
+export async function calendarURL(url: string) {
+  const directory = classpathRoot('time')
+  for (const file of await readdir(directory)) {
+    if (!file.endsWith('.js')) continue
+    const source = await readFile(join(directory, file), 'utf8')
+    const chunk = source.match(/import\(\s*['"](\.\/[^'"]+\.js)['"]\s*\)/)?.[1]
+    if (chunk) return new URL(chunk, url + 'vertique-ui/ui-time/').href
+  }
+  throw Error('Missing calendar import in the time pack')
 }
 
 export async function timeHost(page: Page, script: string, maskNative = false) {

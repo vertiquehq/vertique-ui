@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import ts from 'typescript'
 import { buildFrameworks, checkConsoleBindings } from './frameworks/build.mjs'
 import { checkPortability } from '@vertique/ui-build/portability'
 
@@ -48,7 +49,17 @@ async function files(dir, prefix = '') {
 /** Module specifiers a built file imports, statically or lazily. */
 function specifiers(source) {
   const found = new Set()
-  for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\bexport\s*\*\s*from\s*)(["'])([^"']+)\1/g)) found.add(match[2])
+  const file = ts.createSourceFile('bundle.js', source, ts.ScriptTarget.Latest)
+  function visit(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier) found.add(node.moduleSpecifier.text)
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const target = node.arguments[0]
+      if (target && ts.isStringLiteralLike(target)) found.add(target.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
   return [...found]
 }
 
@@ -236,7 +247,7 @@ try {
   check(!built.some(file => file.endsWith('.map')), 'The built host ships source maps')
   const bundled = (await Promise.all(built.filter(file => file.endsWith('.js'))
     .map(file => readFile(join(output, file), 'utf8')))).join('\n')
-  check(!/\bfrom\s*["'](?!\.)/.test(bundled), 'The built host still has a bare import to resolve in the browser')
+  check(specifiers(bundled).every(id => id.startsWith('.')), 'The built host still has a bare import to resolve in the browser')
   check(!/\beval\s*\(|new Function\s*\(/.test(bundled), 'The built host uses eval or new Function, which a strict policy refuses')
 
   // 5. Install the documented development setup outside the runtime consumer's resolution tree.
