@@ -6,7 +6,8 @@
   "type": "module",
   "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "NOTICE"
   ],
   "exports": {
     ".": {
@@ -16,9 +17,20 @@
     "./range": {
       "types": "./dist/range.d.ts",
       "import": "./dist/range.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts"
+    },
+    "./vue": {
+      "types": "./dist/vue.d.ts"
+    },
+    "./svelte": {
+      "types": "./dist/svelte.d.ts"
     }
   },
   "dependencies": {
-    "@vertique/ui-core": "0.2.0"
-  }
+    "@vertique/ui-core": "0.2.0",
+    "lit": "3.3.3"
+  },
+  "customElements": "dist/custom-elements.json"
 }

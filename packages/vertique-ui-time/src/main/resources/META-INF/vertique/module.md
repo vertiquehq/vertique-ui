@@ -3,7 +3,7 @@
 > **Status:** Alpha
 > **Package:** `@vertique/ui-time`
 > **Artifact:** `dev.vertique.ui:vertique-ui-time`
-> **Depends on:** `@vertique/ui-core`
+> **Depends on:** `@vertique/ui-core`, `lit`
 
 Use the range types to keep the operator’s selection separate from the bounds sent to a list.
 Both the root and `/range` entries are safe to import without a browser. Neither entry registers elements or installs a time provider.
@@ -49,3 +49,31 @@ change. Retain untouched instants separately. Both methods return `undefined` on
 unavailable conversion. Wire timestamps require seconds and Z or an offset up to ±18:00.
 UTC years must fall between 0001 and 9999. Calendar periods use the configured zone and
 the ISO weekday returned by `weekStart`. An explicit weekday from 1 through 7 overrides locale data.
+
+## Inline calendar
+
+```ts
+import { registerCalendar } from '@vertique/ui-time'
+
+await registerCalendar()
+const calendar = document.createElement('vertique-calendar')
+calendar.context = { locale }
+calendar.mode = 'range'
+calendar.min = '2027-01-01'
+calendar.value = { start: '2027-01-31' }
+calendar.addEventListener('vertique-range-change', event => showDays(event.detail))
+container.append(calendar)
+calendar.focus()
+```
+
+Registration loads the calendar on demand and is safe to repeat. The default single mode emits
+`vertique-date-change` with `{ value }`. Range mode emits `vertique-range-start` with `{ start }`,
+then `vertique-range-change` with ordered, inclusive `{ start, end }`. Programmatic updates are silent.
+Only endpoints must satisfy `min`, `max` and `isDateDisallowed(day)`. Pass `today` to override
+the current date in the locale's zone. Pass the same ISO `firstDayOfWeek` as the listing.
+
+Range mode shows two months from 640 CSS pixels of available width. Arrow keys move by day or
+week, Home and End reach week edges, Page Up and Page Down change month, and Shift changes
+the step to a year. Enter or Space selects. Disallowed days remain reachable. Without civil
+support the calendar explains why editing is unavailable. The Lit port includes the Cally MIT
+notice in both distribution formats.

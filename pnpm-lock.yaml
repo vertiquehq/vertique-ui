@@ -80,6 +80,9 @@ importers:
       '@vertique/ui-testing':
         specifier: workspace:*
         version: link:../packages/vertique-ui-testing
+      '@vertique/ui-time':
+        specifier: workspace:*
+        version: link:../packages/vertique-ui-time
       lit:
         specifier: 3.3.3
         version: 3.3.3
@@ -224,6 +227,9 @@ importers:
       '@vertique/ui-core':
         specifier: 0.2.0
         version: link:../vertique-ui-core
+      lit:
+        specifier: 3.3.3
+        version: 3.3.3
 
   tests/frameworks:
     devDependencies:
