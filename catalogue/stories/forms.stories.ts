@@ -182,3 +182,30 @@ export const CustomFieldWidget: Story = {
     await expect(input.value).toBe('3')
   }
 }
+
+const dates = {
+  type: 'object', required: ['due', 'starts'],
+  properties: {
+    due: { type: 'string', title: 'Due date', format: 'date' },
+    starts: { type: 'string', title: 'Start time', format: 'date-time', description: 'When the shift starts.' }
+  }
+}
+
+function schedule(props: Partial<FormElement> = {}): Story {
+  return {
+    render: staged({
+      build(world) {
+        const element = form(world, { schema: dates, ...props })
+        return { stage: element, controls: [validate(element), { kind: 'button', label: 'Reset', run: () => element.reset() }] }
+      }
+    })
+  }
+}
+
+const shift = { due: '2027-01-02', starts: '2027-01-01T10:30:00.123456Z' }
+export const EmptyDates = schedule()
+export const DateAndTime = schedule({ values: shift })
+export const SuppliedTime = schedule({ values: shift, fieldModes: { '/starts': 'readonly' } })
+export const DisabledDates = schedule({ values: shift, disabled: true })
+export const InvalidDates = schedule({ values: { ...shift, due: '2027-02-30' } })
+export const ExactTimestamp = schedule({ values: { ...shift, starts: '2027-01-01T10:30:00.123456789Z' } })

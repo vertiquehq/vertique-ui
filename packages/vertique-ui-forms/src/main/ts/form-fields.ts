@@ -5,6 +5,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { DraftField, DraftProblem, DraftRead, Mode } from './form-draft.js'
+import { dateWidget, dateTimeWidget } from './date-widgets.js'
 import { lookupHint } from './form-hints.js'
 import { describeProblem, type MessageProblem } from './form-messages.js'
 import { modeAt, writable } from './form-modes.js'
@@ -82,7 +83,10 @@ function renderField(
   const invalid = messages.length > 0
   const description = fieldDescription(env, pointer, node)
   const hint = lookupHint(env.hints, pointer)
-  const help = helpText(env, node, hint?.members.unit)
+  const widget = field.locked ? undefined : pickWidget(env, pointer, node)
+  const useWidget = widget !== undefined && !view.widgets.failed(field.id) && field.mode === 'value'
+  const builtInDate = useWidget && (widget.widget === dateWidget || widget.widget === dateTimeWidget)
+  const help = builtInDate ? undefined : helpText(env, node, hint?.members.unit)
   const modeId = `${base}-mode`
   const options = modeOptions(field)
   const mode = writable(env.modes, pointer) && options.length > 1 ? modeSelect(view, field, label, modeId, options) : nothing
@@ -108,8 +112,6 @@ function renderField(
   if (node.kind === 'array') {
     return renderArray(view, field, pointer, label, base, mode, descriptionBlock, errors, invalid, editable)
   }
-  const widget = pickWidget(env, pointer, node)
-  const useWidget = widget !== undefined && !view.widgets.failed(field.id) && field.mode === 'value'
   const controlId = field.mode === 'value' || !editable ? `${base}-ctl` : modeId
   let control: TemplateResult | typeof nothing = nothing
   if (field.mode === 'value') {

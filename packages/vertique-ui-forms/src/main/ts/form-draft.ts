@@ -204,7 +204,10 @@ function read(field: DraftField, pointer: string, out: ReadContext): { present: 
   if (field.mode === 'null') return { present: true, value: null }
   const node = field.node
   if (field.widgetInvalid) {
-    out.problems.push({ pointer, type: 'notANumber', fieldId: field.id })
+    const format = node.kind === 'string' ? node.format : undefined
+    out.problems.push(format === 'date' || format === 'date-time'
+      ? { pointer, type: 'format', args: { format }, fieldId: field.id }
+      : { pointer, type: 'notANumber', fieldId: field.id })
     out.failed.add(pointer)
     return { present: false }
   }
@@ -349,7 +352,7 @@ function lockedFields(field: DraftField, pointer: string): Array<{ id: number; p
 // ---- Dirty tracking -------------------------------------------------------------------------------
 
 export function signature(field: DraftField): string {
-  const parts: unknown[] = [field.mode, field.text, field.checked]
+  const parts: unknown[] = [field.mode, field.text, field.checked, !!field.widgetInvalid]
   if (field.children) parts.push(field.children.map(signature))
   if (field.rows) parts.push(field.rows.map(signature))
   return JSON.stringify(parts)
@@ -427,6 +430,7 @@ export function setMode(field: DraftField, mode: Mode): void {
   if (mode === 'absent' && field.required) return
   if (mode === 'null' && !field.node.nullable) return
   field.mode = mode
+  if (mode !== 'value') delete field.widgetInvalid
 }
 
 /** True when `value` has exactly the declared shape: right JSON types, declared keys only, bounded rows. */
@@ -469,6 +473,7 @@ export function applyValue(state: DraftState, field: DraftField, value: unknown,
   if (value === undefined) {
     if (field.required) return false
     field.mode = 'absent'
+    delete field.widgetInvalid
     return true
   }
   if (!shapeMatches(field.node, value)) return false

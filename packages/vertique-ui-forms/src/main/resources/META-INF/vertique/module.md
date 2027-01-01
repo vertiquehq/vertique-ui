@@ -3,7 +3,7 @@
 > **Status:** Alpha
 > **Package:** `@vertique/ui-forms`
 > **Artifact:** `dev.vertique.ui:vertique-ui-forms`
-> **Depends on:** `@vertique/ui-core`, `@vertique/ui-components`, `lit`
+> **Depends on:** `@vertique/ui-core`, `@vertique/ui-components`, `@vertique/ui-time`, `lit`
 
 `<vertique-form>`: an accessible, validated form generated from a JSON Schema, with hints for labels and widgets.
 
@@ -105,6 +105,24 @@ Plain pages get the same typing from the event map: `document.createElement('ver
 
 Angular templates bind with `CUSTOM_ELEMENTS_SCHEMA`. With `strictTemplates`, `$event` in `(vertique-form-dirty)="..."` is typed from the event map, so `$event.detail` has the declared fields and a wrong field fails `ngc`. Read the element through `viewChild.required<ElementRef<FormElement>>('ref')` (or `@ViewChild`) for a typed element reference. Property bindings such as `[schema]="..."` are not checked under `CUSTOM_ELEMENTS_SCHEMA`: a misspelled or mistyped one compiles.
 
+### Date fields
+
+A string with `format: 'date'` or `format: 'date-time'` gets an editor and calendar by default.
+Compatible registered widgets still win. Enums use the existing choices. Read-only values
+stay read-only. Only opening a chooser loads the calendar. Typing still works after a download failure.
+
+Pass the locale returned by `service.withLocale(hostLocale)` to the UI context when providing
+a Temporal fallback. The host owns the original locale. Without civil support, forms explain
+the limitation and keep the native date input and zone-required ISO timestamp input.
+Timestamps outside the editor's range, including leap seconds and nanosecond precision,
+also stay in ISO text. Existing schema constraints still apply.
+
+Type a date as YYYY-MM-DD or a local timestamp as YYYY-MM-DDTHH:mm with optional seconds
+and up to six fractional digits. The editor uses the context's zone. Changing zones updates
+the display while preserving the instant. Unedited wire values keep their original spelling.
+Invalid drafts remain visible and block submission. Correcting a draft to its original value
+clears the dirty flag. Clearing an optional value selects the absent mode.
+
 ### Exact values
 
 `format: 'decimal'` keeps an amount as an exact string. A value is returned as the schema describes it, never rounded.
@@ -180,7 +198,7 @@ For read-only content, adopt `formStyles()` after the shared component sheets an
 
 ## Dependencies
 
-`@vertique/ui-core`, `@vertique/ui-components`, `lit`. Unsupported schema keywords are reported, never silently ignored.
+`@vertique/ui-core`, `@vertique/ui-components`, `@vertique/ui-time`, `lit`. Unsupported schema keywords are reported, never silently ignored.
 
 ---
 

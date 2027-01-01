@@ -12,6 +12,6 @@ class FormsPackTest {
 
     @Test
     void packRequiresItsDirectDependencies() throws IOException {
-        UiPackChecks.assertRequires("ui-forms", "ui-core", "ui-components");
+        UiPackChecks.assertRequires("ui-forms", "ui-core", "ui-components", "ui-time");
     }
 }

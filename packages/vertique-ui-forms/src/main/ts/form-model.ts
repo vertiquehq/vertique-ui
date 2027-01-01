@@ -8,6 +8,7 @@ import { readFieldModes, type ModeMap } from './form-modes.js'
 import type { FieldRegistry, FieldState, FieldWidget, LabelResolver, WidgetFieldType } from './form-types.js'
 import { compileSchema, type CompiledSchema, type SchemaNode } from './schema-compile.js'
 import { readPointer, wildcardPointer } from './schema-values.js'
+import { dateWidget, dateTimeWidget } from './date-widgets.js'
 import { formsMessages } from './messages.js'
 
 export interface FormEnv {
@@ -105,15 +106,20 @@ export function widgetType(node: SchemaNode): WidgetFieldType | undefined {
   }
 }
 
-/** The registered widget a hint asks for, only when it can handle this field. */
+/** A compatible hint wins over string-format defaults. */
 export function pickWidget(env: FormEnv, pointer: string, node: SchemaNode): { name: string; widget: FieldWidget } | undefined {
   const hint = lookupHint(env.hints, pointer)
   const name = hint?.widget
   const type = widgetType(node)
-  if (!name || !type || node.kind === 'unsupported') return undefined
-  const widget = env.fields?.get(name)
-  if (!widget || !widget.types.includes(type)) return undefined
-  return { name, widget }
+  if (!type) return undefined
+  if (name) {
+    const widget = env.fields?.get(name)
+    if (widget?.types.includes(type)) return { name, widget }
+  }
+  if (node.kind !== 'string' || node.enumValues || name === 'textarea' || hint?.members.multiline === true) return undefined
+  if (node.format === 'date') return { name: 'date', widget: dateWidget }
+  if (node.format === 'date-time') return { name: 'date-time', widget: dateTimeWidget }
+  return undefined
 }
 
 /** Dependencies a widget may read: the values at pointers named by hint members that end in `Path`. */

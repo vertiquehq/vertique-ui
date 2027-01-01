@@ -213,6 +213,36 @@ export const formsMessages = defineMessages({
     defaultMessage: 'This value cannot be edited here.',
     description: 'Shown in place of a field that the form cannot edit, and as its error text.'
   },
+  calendarUnavailable: {
+    id: 'forms.time.unavailable',
+    defaultMessage: 'Calendar editing is unavailable in this browser.',
+    description: 'Explains why date fields use native or raw ISO input.'
+  },
+  wallTime: {
+    id: 'forms.time.wall',
+    defaultMessage: 'Enter YYYY-MM-DDTHH:mm in {zone}. Seconds are optional.',
+    description: 'Local date and time entry example with the current time zone.'
+  },
+  chooseDate: {
+    id: 'forms.time.choose',
+    defaultMessage: 'Choose date for {label}',
+    description: 'Opens a calendar for a specific field.'
+  },
+  calendarError: {
+    id: 'forms.time.failed',
+    defaultMessage: 'The calendar could not load. Type the date or reload the page.',
+    description: 'A generated date editor failed to open the calendar.'
+  },
+  calendarLoading: {
+    id: 'forms.time.loading',
+    defaultMessage: 'Loading calendar…',
+    description: 'Progress while opening a generated date editor.'
+  },
+  adjustedTime: {
+    id: 'forms.time.adjusted',
+    defaultMessage: 'Adjusted to {value} because the local time does not exist.',
+    description: 'An input time fell in a gap in the current time zone.'
+  },
   helpDateTime: {
     id: 'forms.help.dateTime',
     defaultMessage: 'Use year-month-day, T, then time with a zone, for example 2026-12-31T09:30:00Z.',

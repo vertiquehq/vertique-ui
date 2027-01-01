@@ -572,7 +572,7 @@ class FormView extends withUiContext(LitElement, host => host.requestUpdate()) {
   }
 
   #setText(field: DraftField, text: string): void {
-    if (field.text === text) return
+    if (field.text === text && !field.widgetInvalid) return
     field.text = text
     field.info = this.#info
     delete field.widgetInvalid
