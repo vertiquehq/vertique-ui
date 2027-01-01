@@ -1,9 +1,8 @@
-import { AxeBuilder } from '@axe-core/playwright'
+import { scan, timeHost } from './time-host.js'
 import { test as base, expect, type Page, type Route } from '@playwright/test'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { classpathHost, classpathRoot, prefix, rowsHostScript, serve } from './hosts.js'
+import { classpathRoot, serve } from './hosts.js'
 
 const script = `
 const assets = document.querySelector('meta[name="vertique-ui-assets"]').content
@@ -76,17 +75,6 @@ window.ready = (async () => {
 })()
 `
 
-async function provider() {
-  const { build } = await import('vite')
-  const entry = fileURLToPath(import.meta.resolve('temporal-polyfill/implementation'))
-  const result = await build({
-    configFile: false, logLevel: 'silent', build: { write: false, lib: { entry, formats: ['es'] } }
-  })
-  const bundle = Array.isArray(result) ? result[0] : result
-  if (!bundle || !('output' in bundle)) throw Error('Expected the Temporal module')
-  return bundle.output[0].code
-}
-
 // Follow the literal dynamic import in the pack. Other hashed chunks may load at startup.
 async function calendarURL(url: string) {
   const directory = classpathRoot('time')
@@ -108,19 +96,9 @@ interface Fields {
 
 const test = base.extend<{ fields: Fields }>({
   fields: async ({ page }, use) => {
-    const redirects = new Map<string, string>()
-    const host = await classpathHost(rowsHostScript(prefix.slice(0, -1)), path => redirects.get(path))
+    const host = await timeHost(page, script, true)
+    const { redirects, requests } = host
     try {
-      const errors: string[] = []
-      const requests: string[] = []
-      let bundle: Promise<string> | undefined
-      page.on('pageerror', error => errors.push(error.message))
-      page.on('request', request => requests.push(request.url()))
-      await page.addInitScript(() => Object.defineProperty(globalThis, 'Temporal', { value: undefined }))
-      await page.route(host.url + 'host.js', route => route.fulfill({ contentType: 'text/javascript', body: script }))
-      await page.route(host.url + 'temporal.js', async route => {
-        await route.fulfill({ contentType: 'text/javascript', body: await (bundle ??= provider()) })
-      })
       await use({
         calendar: await calendarURL(host.url), requests, redirects,
         async open(loader) {
@@ -128,7 +106,6 @@ const test = base.extend<{ fields: Fields }>({
           await page.evaluate(() => (window as any).ready)
         }
       })
-      expect(errors).toEqual([])
     } finally { host.close() }
   }
 })
@@ -144,12 +121,6 @@ const edits = (page: Page) => page.evaluate(() => (window as any).edits)
 const wall = '2027-01-01T12:30:00.123456'
 const instant = '2027-01-01T10:30:00.123456Z'
 const initial = [['day', '2027-01-02'], ['at', ''], ['note', '']]
-
-async function scan(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']).analyze()
-  expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)])).toEqual([])
-}
 
 test.use({ hasTouch: true, reducedMotion: 'reduce' })
 

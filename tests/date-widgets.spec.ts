@@ -1,7 +1,5 @@
-import { AxeBuilder } from '@axe-core/playwright'
+import { scan, timeHost } from './time-host.js'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-import { classpathHost, prefix, rowsHostScript } from './hosts.js'
 
 const script = `
 const assets = document.querySelector('meta[name="vertique-ui-assets"]').content
@@ -76,35 +74,14 @@ window.mount = async ({ id, loader, timeZone, properties, required, values, fiel
 }
 `
 
-// Bundle the host's provider separately from the packs and serve it under the same CSP.
-async function provider() {
-  const { build } = await import('vite')
-  const entry = fileURLToPath(import.meta.resolve('temporal-polyfill/implementation'))
-  const result = await build({
-    configFile: false, logLevel: 'silent', build: { write: false, lib: { entry, formats: ['es'] } }
-  })
-  const bundle = Array.isArray(result) ? result[0] : result
-  if (!bundle || !('output' in bundle)) throw Error('Expected the Temporal module')
-  return bundle.output[0].code
-}
-
 const test = base.extend<{ open: () => Promise<void> }>({
   open: async ({ page }, use) => {
-    const host = await classpathHost(rowsHostScript(prefix.slice(0, -1)))
+    const host = await timeHost(page, script, true)
     try {
-      const errors: string[] = []
-      let bundle: Promise<string> | undefined
-      page.on('pageerror', error => errors.push(error.message))
-      await page.addInitScript(() => Object.defineProperty(globalThis, 'Temporal', { value: undefined }))
-      await page.route(host.url + 'host.js', route => route.fulfill({ contentType: 'text/javascript', body: script }))
-      await page.route(url => url.pathname === prefix + 'temporal.js', async route => {
-        await route.fulfill({ contentType: 'text/javascript', body: await (bundle ??= provider()) })
-      })
       await use(async () => {
         await page.goto(host.url)
         await page.waitForFunction(() => typeof (window as any).mount === 'function')
       })
-      expect(errors).toEqual([])
     } finally { host.close() }
   }
 })
@@ -145,12 +122,6 @@ const historyOf = (form: Locator) => form.evaluate(el => {
   const { calls, failure, dirty } = (window as any).hosts[el.id]
   return { calls, failure, dirty }
 })
-
-async function scan(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']).analyze()
-  expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)])).toEqual([])
-}
 
 test.use({ hasTouch: true, reducedMotion: 'reduce' })
 
