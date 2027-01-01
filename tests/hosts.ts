@@ -94,7 +94,13 @@ function api(url: URL, method: string, body: string, items: Item[]): { status: n
  * Serves a directory of built files, or a map of assets, under `prefix`. Any path without a file
  * extension falls back to the index page, as a single-page host would.
  */
-export async function serve(options: { files: (relative: string) => string | undefined; page?: string; withApi?: boolean; headers?: Record<string, string> }): Promise<Host> {
+export async function serve(options: {
+  files: (relative: string) => string | undefined
+  page?: string
+  withApi?: boolean
+  headers?: Record<string, string>
+  redirect?: (pathname: string) => string | undefined
+}): Promise<Host> {
   const log: string[] = []
   const items = seed.map(item => ({ ...item }))
   const server = createServer(async (req, res) => {
@@ -110,6 +116,8 @@ export async function serve(options: { files: (relative: string) => string | und
     for await (const chunk of req) chunks.push(chunk as Buffer)
     const body = Buffer.concat(chunks).toString()
     try {
+      const location = options.redirect?.(url.pathname)
+      if (location) { res.writeHead(302, { Location: location }).end(); return }
       if (relative === 'blocked/') { res.setHeader('Content-Type', types['html']!); res.end(blockedPage()); return }
       if (options.withApi && relative.startsWith('api/')) {
         const answer = api(new URL('/' + relative + url.search, 'http://localhost'), req.method ?? 'GET', body, items)
@@ -195,7 +203,7 @@ shell.views = [rows]
 document.body.append(shell)
 `
 
-export async function classpathHost(hostScript: string): Promise<Host> {
+export async function classpathHost(hostScript: string, redirect?: (pathname: string) => string | undefined): Promise<Host> {
   const page = join(here, 'target/classpath-page.html')
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Classpath</title>'
     + `<meta name="vertique-ui-assets" content="${prefix}vertique-ui/"></head><body>`
@@ -204,7 +212,7 @@ export async function classpathHost(hostScript: string): Promise<Host> {
   await writeFile(page, html)
   await writeFile(join(here, 'target/classpath-host.js'), hostScript)
   return serve({
-    page,
+    page, redirect,
     files: relative => {
       if (relative === 'host.js') return join(here, 'target/classpath-host.js')
       const match = /^vertique-ui\/ui-([a-z0-9]+)\/([\w.-]+)$/.exec(relative)

@@ -22,9 +22,29 @@ export interface CalendarElement extends HTMLElement {
   focus(): void
 }
 
+export { registerDateField, registerDateTimeField } from './date-fields.js'
+
+/** Form-associated date editor with a live value and a separate reset value. */
+export interface DateFieldElement extends HTMLElement {
+  context?: UiContext
+  name: string
+  label: string
+  help: string
+  error: string
+  value: string
+  defaultValue: string
+  required: boolean
+  disabled: boolean
+  focus(): void
+}
+
+export interface DateTimeFieldElement extends DateFieldElement {}
+
 declare global {
   interface HTMLElementTagNameMap {
     'vertique-calendar': CalendarElement
+    'vertique-date-field': DateFieldElement
+    'vertique-date-time-field': DateTimeFieldElement
   }
   interface HTMLElementEventMap extends CalendarElementEventMap {}
 }
