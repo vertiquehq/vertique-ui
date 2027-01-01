@@ -20,15 +20,16 @@ An application makes four decisions. All of them live in one file, [`src/main.ts
 | 3 | Which views exist | `shell.views = [returnsView, openReturnView]` |
 | 4 | How the address maps to a view | the location hash, read and written by the host |
 
-## 1 · Use the local packages
+## 1 · Install the packages
 
-The example already links the workspace packages. Until registry publication, use the local archives for an external project.
+The example uses workspace packages. In your own application, install the packages you use from npm.
+For the full example, run
 
 ```bash
-pnpm pack:foundation    # from the repository root, writes the archives to target/npm
+npm install @vertique/ui-core @vertique/ui-design @vertique/ui-components @vertique/ui-forms @vertique/ui-table @vertique/ui-console
 ```
 
-In a separate project, run `npm install /absolute/path/to/vertique-ui/target/npm/vertique-ui-{core,components,design,forms,table,console}-*.tgz` to install all six together. Importing a package registers nothing.
+Importing a package registers nothing.
 
 ## 2 · Load the theme
 

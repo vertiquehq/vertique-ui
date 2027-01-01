@@ -38,7 +38,7 @@ the packages by their public names, exactly as your application does.
   raises no event.
 - **Toolchain.** Node 24.15 or later and pnpm 10.34.10 to build from source. The Java route needs neither.
 
-## Status
+## Releases
 
-The packages are version `0.1.0`, built from this repository. Publishing to npm and Maven Central is a separate release step,
-so until then you build the packs from source as described in each guide.
+Install the [npm packages](use/1-first-application.md) or serve [prebuilt assets from Maven Central](use/4-serve-from-java.md).
+Keep all UI packages on the same [release](https://github.com/vertiquehq/vertique-ui/releases).
