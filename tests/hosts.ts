@@ -150,7 +150,7 @@ export async function builtConsumerHost(kind: 'console' | 'native' | typeof fram
  * served the way a Java host serves them, `<prefix>vertique-ui/<package>/<file>`, plus an external host
  * script that imports them by relative URL.
  */
-export const classpathPackages = ['core', 'design', 'components', 'table', 'forms', 'console'] as const
+export const classpathPackages = ['core', 'design', 'components', 'table', 'time', 'forms', 'console'] as const
 export const classpathRoot = (slug: string) => join(packagesDir, `vertique-ui-${slug}`, 'dist-java/META-INF/vertique-ui', `ui-${slug}`)
 
 /**

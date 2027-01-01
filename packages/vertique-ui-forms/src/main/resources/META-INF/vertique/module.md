@@ -17,6 +17,27 @@ Use it when a server describes what it needs (a command's schema) and the page s
 
 ## Core Concepts
 
+### Hand-built filters
+
+For a custom layout, describe each visible field with a `FilterControl`. Declare all query
+parameters and JSON pointers it owns, including both names for a range. Supply a focus
+callback that reveals the field if it is collapsed. Use distinct ids for every mounted bar.
+
+```ts
+import type { FilterControl } from '@vertique/ui-forms'
+
+function created(input: HTMLButtonElement): FilterControl {
+  return {
+    id: input.id, label: 'Created', parameters: ['createdFrom', 'createdBefore'],
+    pointers: ['/createdFrom', '/createdBefore'], focus: () => input.focus()
+  }
+}
+```
+
+`FilterOptions` combines these fields with the host context, schema and optional typed
+validators. `FilterController` describes scoped validation, clearing issues and reading
+`FilterBinding` and `SummaryEntry` snapshots. These are currently types only.
+
 ### Element
 
 Call `registerForm()` once. Properties: `context`, `schema`, `values`, `hints`, `fieldModes`, `fields`, `labels`, `renderer`, `identity`,

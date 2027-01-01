@@ -13,7 +13,7 @@ assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
 const commit = run('git', 'rev-parse', 'HEAD')
 const output = resolve('target/release')
 const scratch = mkdtempSync(join(tmpdir(), 'ui-release-'))
-const runtime = ['core', 'i18n', 'design', 'components', 'forms', 'table', 'console']
+const runtime = ['core', 'i18n', 'design', 'components', 'time', 'forms', 'table', 'console']
 const files = {}
 function record(path) {
   const data = readFileSync(join(output, path))

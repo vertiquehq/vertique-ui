@@ -60,7 +60,7 @@ jobs:
           npm install --prefix "$project" --no-audit --no-fund --ignore-scripts "$PWD"/target/release/npm/*.tgz
           cd "$project"
           node --input-type=module <<'JS'
-          for (const name of ['core', 'i18n', 'design', 'components', 'forms', 'table', 'console', 'testing', 'build']) {
+          for (const name of ['core', 'i18n', 'design', 'components', 'time', 'forms', 'table', 'console', 'testing', 'build']) {
             await import('@vertique/' + 'ui-' + name)
           }
           JS

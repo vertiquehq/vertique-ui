@@ -1,4 +1,4 @@
-// Clean-consumer check: pack the six default packages, optional i18n and the development helpers.
+// Clean-consumer check: pack the seven default packages, optional i18n and the development helpers.
 // Only the separate test project can resolve the helpers.
 //
 //   node tests/consumer.mjs
@@ -25,7 +25,7 @@ const root = resolve(here, '..')
 const target = join(here, 'target')
 const packed = join(target, 'tarballs')
 const output = join(target, 'consumer')
-const SLUGS = ['core', 'components', 'design', 'forms', 'table', 'console', 'i18n', 'testing']
+const SLUGS = ['core', 'components', 'design', 'time', 'forms', 'table', 'console', 'i18n', 'testing']
 const VERSION = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version
 const SCOPE = '@vertique/'
 
@@ -186,7 +186,8 @@ try {
     },
     include: ['*.ts'],
   }))
-  run(process.execPath, [tsc, '-p', 'app'], fixture)
+  // Surface declaration diagnostics directly, including failures in the type-only consumer fixtures.
+  execFileSync(process.execPath, [tsc, '-p', 'app'], { cwd: fixture, stdio: 'inherit' })
 
   // A missing pack must fail the type check, not slip through: remove one and compile again.
   const held = join(modules, SCOPE + 'ui-table')
@@ -198,8 +199,17 @@ try {
   check(!leaked, 'A consumer without ui-table still type-checked: a missing pack is not detected')
   await cp(parked, held, { recursive: true })
 
-  // Only runtime bundling needs Lit.
+  // Exercise the runtime entries only after the standalone declaration checks.
   await symlink(join(root, 'node_modules/lit'), join(modules, 'lit'), 'dir')
+  run(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict'
+    const registrations = []
+    globalThis.customElements = { get() {}, define(name) { registrations.push(name) } }
+    for (const entry of ['@vertique/ui-time/range', '@vertique/ui-time', '@vertique/ui-forms']) {
+      await import(entry)
+      assert.deepEqual(registrations, [], entry + ' must not register custom elements on import')
+    }
+  `], fixture)
   const buildHost = (logLevel = 'warn') => build({
     root: join(fixture, 'app'), configFile: false, logLevel, base: './', publicDir: false,
     build: {

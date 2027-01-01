@@ -1,0 +1,24 @@
+{
+  "name": "@vertique/ui-time",
+  "private": true,
+  "license": "MIT",
+  "version": "0.2.0",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./range": {
+      "types": "./dist/range.d.ts",
+      "import": "./dist/range.js"
+    }
+  },
+  "dependencies": {
+    "@vertique/ui-core": "0.2.0"
+  }
+}
