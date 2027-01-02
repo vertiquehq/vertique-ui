@@ -27,6 +27,12 @@
       "@vertique/ui-components": [
         "./packages/vertique-ui-components/src/main/ts/index.ts"
       ],
+      "@vertique/ui-time": [
+        "./packages/vertique-ui-time/src/main/ts/index.ts"
+      ],
+      "@vertique/ui-time/range": [
+        "./packages/vertique-ui-time/src/main/ts/range.ts"
+      ],
       "@vertique/ui-forms": [
         "./packages/vertique-ui-forms/src/main/ts/index.ts"
       ],

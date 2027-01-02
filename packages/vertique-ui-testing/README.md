@@ -14,12 +14,12 @@ transitive dependencies from the local files.
 ```json
 {
   "devDependencies": {
-    "@vertique/ui-testing": "file:./vertique-ui-testing-0.1.1.tgz"
+    "@vertique/ui-testing": "file:./vertique-ui-testing-0.2.0.tgz"
   },
   "pnpm": {
     "overrides": {
-      "@vertique/ui-design@0.1.1": "file:./vertique-ui-design-0.1.1.tgz",
-      "@vertique/ui-core@0.1.1": "file:./vertique-ui-core-0.1.1.tgz"
+      "@vertique/ui-design@0.2.0": "file:./vertique-ui-design-0.2.0.tgz",
+      "@vertique/ui-core@0.2.0": "file:./vertique-ui-core-0.2.0.tgz"
     }
   }
 }

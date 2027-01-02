@@ -2,7 +2,7 @@
   "name": "@vertique/ui-design",
   "private": true,
   "license": "MIT",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "sideEffects": [
     "**/*.css"
@@ -19,7 +19,7 @@
     "./theme.css": "./dist/theme.css"
   },
   "dependencies": {
-    "@vertique/ui-core": "0.1.1"
+    "@vertique/ui-core": "0.2.0"
   },
   "devDependencies": {
     "lucide": "1.94.0"

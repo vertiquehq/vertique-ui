@@ -2,7 +2,7 @@
   "name": "@vertique/catalogue",
   "private": true,
   "license": "MIT",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "storybook": "storybook dev -p 6006 --no-open --disable-telemetry",

@@ -7,7 +7,7 @@
     <!-- Standalone: no parent, no private repository and no other Vertique build is needed to build these artifacts. -->
     <groupId>dev.vertique.ui</groupId>
     <artifactId>vertique-ui-parent</artifactId>
-    <version>0.1.1</version>
+    <version>0.2.0</version>
     <packaging>pom</packaging>
     <name>Vertique UI</name>
     <description>Parent and reactor of the Vertique UI asset packs: prebuilt browser modules served from the class path by Java applications</description>
@@ -37,6 +37,7 @@
         <module>packages/vertique-ui-i18n</module>
         <module>packages/vertique-ui-design</module>
         <module>packages/vertique-ui-components</module>
+        <module>packages/vertique-ui-time</module>
         <module>packages/vertique-ui-forms</module>
         <module>packages/vertique-ui-table</module>
         <module>packages/vertique-ui-console</module>

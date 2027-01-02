@@ -16,7 +16,9 @@ assert.equal(candidate.commit, commit)
 const { version, files } = candidate
 assert.match(version, /^\d+\.\d+\.\d+$/)
 const scope = '@vertique'
-const names = ['core', 'i18n', 'design', 'components', 'forms', 'table', 'console', 'testing', 'build']
+const names = ['core', 'i18n', 'design', 'components']
+if (!version.startsWith('0.1.')) names.push('time')
+names.push('forms', 'table', 'console', 'testing', 'build')
 if (only) assert.ok(names.includes(only))
 const packages = names.map(name => {
   const path = 'npm/vertique-ui-' + name + '-' + version + '.tgz'

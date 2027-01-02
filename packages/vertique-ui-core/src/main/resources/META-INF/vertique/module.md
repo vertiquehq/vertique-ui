@@ -46,6 +46,8 @@ The build checks these defaults. Rich formatting returns plain text in English m
 
 Pass your own `LocaleContext` as `locale`, or import `createLocaleContext` from `@vertique/ui-i18n` for translated catalogues,
 language switching, rich messages and full ICU formatting. The host owns the lifetime of a supplied locale.
+The optional `LocaleContext.formatLocale` identifies the committed formatting locale. A host can
+use English messages with Irish dates, for example. Fall back to `language` if the property is absent.
 
 ### Java asset packs
 

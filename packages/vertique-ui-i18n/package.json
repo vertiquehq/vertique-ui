@@ -2,7 +2,7 @@
   "name": "@vertique/ui-i18n",
   "private": true,
   "license": "MIT",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -16,7 +16,7 @@
     }
   },
   "dependencies": {
-    "@vertique/ui-core": "0.1.1"
+    "@vertique/ui-core": "0.2.0"
   },
   "devDependencies": {
     "@formatjs/intl": "6.2.3"

@@ -52,6 +52,8 @@ export interface LocaleOptions {
 }
 
 export interface LocaleContext {
+  /** Committed formatting tag, which may differ from the message language. Defaults to language. */
+  readonly formatLocale?: string
   readonly language: string
   readonly direction: 'ltr' | 'rtl'
   readonly timeZone: string

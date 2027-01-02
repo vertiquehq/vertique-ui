@@ -42,3 +42,6 @@ export { isDate, isDateTime, validateValue } from './schema-validate.js'
 export type { ValueProblem } from './schema-validate.js'
 export { LIMITS, isPlainObject, hasOwn, cloneModel, contentKey, appendPointer } from './schema-values.js'
 export type { JsonObject } from './schema-values.js'
+export type {
+  FilterBinding, FilterControl, FilterController, FilterOptions, FilterValidator, SummaryEntry
+} from './filter-types.js'
