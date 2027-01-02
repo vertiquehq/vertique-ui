@@ -11,6 +11,7 @@ import {
   removeRow,
   setMode,
   shapeMatches,
+  signature,
   type DraftState
 } from '../../main/ts/form-draft.js'
 import { numberInfo, type NumberInfo } from '../../main/ts/form-number.js'
@@ -260,6 +261,40 @@ describe('keys with special characters', () => {
 })
 
 describe('values from widgets and renderers', () => {
+  it('invalid and restored signature', () => {
+    const values = { day: '2027-01-02', at: '2027-01-01T10:30:00.123456Z', amount: 5 }
+    const state = draftOf({
+      type: 'object',
+      properties: {
+        day: { type: 'string', format: 'date' },
+        at: { type: 'string', format: 'date-time' },
+        amount: { type: 'number' }
+      },
+      required: ['day', 'at', 'amount']
+    }, values)
+
+    for (const [key, format] of [['day', 'date'], ['at', 'date-time']] as const) {
+      const pointer = '/' + key
+      const field = type(state, pointer)
+      const initial = signature(field)
+      field.widgetInvalid = true
+      expect(signature(field)).not.toBe(initial)
+      expect(isDirty(state)).toBe(true)
+      const read = readDraft(state)
+      expect(read.value).not.toHaveProperty(key)
+      expect(read.problems).toEqual([{ pointer, fieldId: field.id, type: 'format', args: { format } }])
+
+      expect(applyValue(state, field, values[key], EN)).toBe(true)
+      expect(signature(field)).toBe(initial)
+      expect(isDirty(state)).toBe(false)
+      expect(readDraft(state)).toMatchObject({ value: values, problems: [], blocked: false })
+    }
+
+    const amount = type(state, '/amount')
+    amount.widgetInvalid = true
+    expect(readDraft(state).problems).toEqual([{ pointer: '/amount', fieldId: amount.id, type: 'notANumber' }])
+  })
+
   it('accepts a value of the declared shape and refuses anything else', () => {
     const state = draftOf(shipment)
     expect(applyValue(state, type(state, '/count'), 3, EN)).toBe(true)

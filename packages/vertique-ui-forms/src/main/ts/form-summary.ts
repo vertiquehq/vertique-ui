@@ -35,8 +35,9 @@ export function renderSummary(view: SummaryView, rendersFields = false): Templat
     const mode = pointer === undefined ? 'editable' : modeAt(env.modes, pointer)
     if (mode !== 'editable') supplied = true
     const field = id === undefined || pointer === undefined || !draft ? undefined : findField(draft, pointer)
-    // Only generated editable controls show errors inline. Keep root and object-row errors in the summary.
-    if (rendersFields && mode === 'editable' && field && pointer && read?.fieldAt.get(pointer) === id &&
+    // Date editors also need a link back from the summary after the chooser closes.
+    const dated = field?.node.kind === 'string' && (field.node.format === 'date' || field.node.format === 'date-time')
+    if (!dated && rendersFields && mode === 'editable' && field && pointer && read?.fieldAt.get(pointer) === id &&
         (field.key !== undefined || field.node.kind !== 'object')) return
     const label = field && pointer !== undefined
       ? fieldLabel(env, pointer, field.key, field.node, rowNumber(draft as DraftState, pointer))

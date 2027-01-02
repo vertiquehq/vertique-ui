@@ -77,3 +77,31 @@ week, Home and End reach week edges, Page Up and Page Down change month, and Shi
 the step to a year. Enter or Space selects. Disallowed days remain reachable. Without civil
 support the calendar explains why editing is unavailable. The Lit port includes the Cally MIT
 notice in both distribution formats.
+
+## Standalone fields
+
+```ts
+import { registerDateField, registerDateTimeField } from '@vertique/ui-time'
+
+registerDateField()
+registerDateTimeField()
+const at = document.createElement('vertique-date-time-field')
+Object.assign(at, {
+  context, name: 'appointment', label: 'Appointment time', required: true,
+  defaultValue: '2027-01-01T10:30:00.123456Z'
+})
+form.append(at)
+```
+
+Use `vertique-date-field` for an ISO date and `vertique-date-time-field` for an instant.
+Type a local date and time separated by T. The latter uses the context's zone and submits
+the exact instant. A zone change keeps the instant, while a date stays unchanged. Calendar
+selection keeps an existing time or uses midnight. An unavailable calendar download leaves
+typing enabled. The reload action refreshes the entire page and may discard unsaved changes.
+
+Assign `value` for a live update and `defaultValue` for native reset. The `value` attribute
+sets the default. `input` reports edits and `change` reports valid commits. Programmatic
+updates emit neither event. Set `help` for instructions or `error` to block submission with
+an external message. Form validation fails on bad input, missing required values or unavailable
+civil time. Invalid and disabled fields are absent from `FormData`. An empty optional field
+submits an empty string.

@@ -1,7 +1,5 @@
-import { AxeBuilder } from '@axe-core/playwright'
+import { scan, timeHost } from './time-host.js'
 import { test as base, expect, type Page } from '@playwright/test'
-import { fileURLToPath } from 'node:url'
-import { classpathHost, prefix, rowsHostScript } from './hosts.js'
 
 const script = `
 const assets = document.querySelector('meta[name="vertique-ui-assets"]').content
@@ -56,27 +54,12 @@ interface Options {
 
 const test = base.extend<{ mount: (options: Options) => Promise<void> }>({
   mount: async ({ page }, use) => {
-    // Keep the shared file identical to the classpath suite's bootstrap. Serve this page's script in isolation.
-    const host = await classpathHost(rowsHostScript(prefix.slice(0, -1)))
-    const errors: string[] = []
-    page.on('pageerror', error => errors.push(error.message))
+    const host = await timeHost(page, script)
     try {
-      await page.route(host.url + 'host.js', route => route.fulfill({ contentType: 'text/javascript', body: script }))
-      await page.route(host.url + 'temporal.js', async route => {
-        const { build } = await import('vite')
-        const entry = fileURLToPath(import.meta.resolve('temporal-polyfill/implementation'))
-        const result = await build({
-          configFile: false, logLevel: 'silent', build: { write: false, lib: { entry, formats: ['es'] } }
-        })
-        const bundle = Array.isArray(result) ? result[0] : result
-        if (!bundle || !('output' in bundle)) throw Error('Expected the Temporal module')
-        await route.fulfill({ contentType: 'text/javascript', body: bundle.output[0].code })
-      })
       await use(async options => {
         await page.goto(host.url)
         await page.evaluate(props => (window as any).mount(props), options)
       })
-      expect(errors).toEqual([])
     } finally { host.close() }
   }
 })
@@ -93,12 +76,6 @@ async function focused(page: Page, date: string) {
   await expect(cell).toHaveAttribute('tabindex', '0')
   await expect(page.getByRole('gridcell').and(page.locator('[tabindex="0"]'))).toHaveCount(1)
   await expect(cell).toBeInViewport({ ratio: 1 })
-}
-
-async function scan(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']).analyze()
-  expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)])).toEqual([])
 }
 
 const jan = '2027-01-31'

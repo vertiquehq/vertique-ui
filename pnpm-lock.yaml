@@ -186,6 +186,9 @@ importers:
       '@vertique/ui-core':
         specifier: 0.2.0
         version: link:../vertique-ui-core
+      '@vertique/ui-time':
+        specifier: 0.2.0
+        version: link:../vertique-ui-time
       lit:
         specifier: 3.3.3
         version: 3.3.3
