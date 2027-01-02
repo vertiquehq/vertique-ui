@@ -3,6 +3,16 @@
 import { defineMessages } from '@vertique/ui-core'
 
 export const formsMessages = defineMessages({
+  filterFailure: {
+    id: 'forms.filter.failure',
+    defaultMessage: 'The filters could not be validated. Check the filters and try again.',
+    description: 'Filter summary when a validation failure cannot be attached to a control.'
+  },
+  filterSummary: {
+    id: 'forms.filter.summary',
+    defaultMessage: '{label}: {message}',
+    description: 'Linked filter summary entry. The label names the control and the message describes the problem.'
+  },
   blocked: {
     id: 'forms.blocked',
     defaultMessage: 'Some existing values cannot be edited here, so this form cannot be submitted.',
