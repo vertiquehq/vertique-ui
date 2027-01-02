@@ -53,23 +53,29 @@ window.ready = (async () => {
   for (const tag of ['vertique-date-field', 'vertique-date-time-field', 'vertique-calendar']) {
     if (customElements.get(tag)) throw Error('Import registered ' + tag)
   }
+  const date = form.querySelector('vertique-date-field')
+  const stamp = form.querySelector('vertique-date-time-field')
+  function nameFields() {
+    date.name = 'day'
+    stamp.name = 'at'
+  }
+  if (mode === 'pre-named') nameFields()
   time.registerDateField?.()
   time.registerDateField?.()
   if (customElements.get('vertique-date-time-field')) throw Error('Unexpected date-time registration')
   time.registerDateTimeField?.()
   time.registerDateTimeField?.()
   window.registerCalendar = time.registerCalendar
-  const date = form.querySelector('vertique-date-field')
-  const stamp = form.querySelector('vertique-date-time-field')
+  if (mode !== 'pre-named') nameFields()
   for (const field of [date, stamp]) {
     for (const type of ['input', 'change']) {
       field.addEventListener(type, () => window.edits.push([field.name, type, field.value]))
     }
   }
-  Object.assign(date, { context, name: 'day', label: 'Due date', help: 'Use year, month and day.',
+  Object.assign(date, { context, label: 'Due date', help: 'Use year, month and day.',
     required: true, defaultValue: '2027-01-02', value: '2027-01-02' })
   const value = mode ? '2027-01-01T10:30:00.123456Z' : ''
-  Object.assign(stamp, { context, name: 'at', label: 'Start time', defaultValue: value, value })
+  Object.assign(stamp, { context, label: 'Start time', defaultValue: value, value })
 })()
 `
 
@@ -140,6 +146,25 @@ test('Native submission', async ({ fields, page }) => {
   expect((await submissions(page))[1]).toEqual([['at', instant], ['note', '']])
   expect(await edits(page)).toHaveLength(4)
   await scan(page)
+})
+
+test('Names set before registration survive upgrade and remain synchronous', async ({ fields, page }) => {
+  await fields.open('pre-named')
+  const states = await page.evaluate(() => {
+    const form = document.forms[0]
+    const controls = [...form.querySelectorAll('vertique-date-field, vertique-date-time-field')]
+    function snapshot(...names: string[]) {
+      names.forEach((name, index) => Object.assign(controls[index], { name }))
+      return { names: controls.map(field => field.getAttribute('name') ?? ''), data: [...new FormData(form)] }
+    }
+    return [snapshot(), snapshot('due', 'start'), snapshot('', '')]
+  })
+  expect(states).toEqual([
+    { names: ['day', 'at'], data: [['day', '2027-01-02'], ['at', instant], ['note', '']] },
+    { names: ['due', 'start'], data: [['due', '2027-01-02'], ['start', instant], ['note', '']] },
+    { names: ['', ''], data: [['note', '']] }
+  ])
+  expect(await edits(page)).toEqual([])
 })
 
 test('Synchronous form state follows error, disabled and required changes', async ({ fields, page }) => {

@@ -512,6 +512,53 @@ test('An equivalent selection echo preserves a partial draft and blocks submissi
   await expect(input(page, 'Start date')).toHaveValue('2027-01-')
 })
 
+test('Equivalent custom instants preserve a partial draft and block submission', async ({ host, page }) => {
+  const original = { from: '2027-01-01T10:00:00.1234Z', before: '2027-01-02T00:00:00.00001Z' }
+  const echo = { from: '2027-01-01T12:00:00.123400+02:00', before: '2027-01-01T20:00:00.000010-04:00' }
+  await host.mount({ props: { selection: custom(original) } })
+  await open(page)
+  await input(page, 'Start date').fill('2027-01-')
+  await set(page, { selection: custom(echo) })
+  await page.keyboard.press('Control+Enter')
+  expect(await state(page)).toMatchObject({ changes: [], requests: [] })
+  await expect(input(page, 'Start date')).toHaveValue('2027-01-')
+})
+
+test('Changed, removed and distinct malformed bounds dismiss stale drafts', async ({ host, page }) => {
+  const from = '2027-01-01T10:00:00Z'
+  const before = '2027-01-02T00:00:00.00001Z'
+  for (const [previous, next] of [
+    [custom({ from, before }), custom({ from, before: '2027-01-02T00:00:00.000011Z' })],
+    [custom({ from, before }), custom({ from })],
+    [custom({ from: 'invalid' }), custom({ from: 'also-invalid' })]
+  ]) {
+    await host.mount({ props: { selection: previous } })
+    await open(page)
+    await input(page, 'Start date').fill('2027-01-')
+    await set(page, { selection: next })
+    await expect(dialog(page)).toBeHidden()
+    expect(await state(page)).toMatchObject({ changes: [], requests: [] })
+  }
+})
+
+test('Normalized echoes retain zone edges and exact replay without civil editing', async ({ host, page }) => {
+  const bounds = { before: '2027-01-03T00:00:00Z' }
+  const selection = custom({ before: '2027-01-03T02:00:00.000000+02:00' })
+  const props = { max: '2027-01-02', timeZones: ['UTC', 'Asia/Tokyo'], selection }
+  for (const loader of ['absent', undefined] as const) {
+    await host.mount({ props, loader })
+    expect(await valid(page)).toBe(true)
+    await updateLocale(page, { timeZone: 'Asia/Tokyo' })
+    await set(page, { selection: custom(bounds) })
+    expect(await valid(page)).toBe(true)
+    await open(page)
+    expect(await valid(page)).toBe(true)
+    await apply(page).click()
+    await outer(page).click()
+    expect((await state(page)).requests).toEqual([bounds])
+  }
+})
+
 test('Replacing a selection immediately prevents committing a stale draft', async ({ host, page }) => {
   await host.mount({ props: { selection: custom({ from: '2027-01-01T10:00:00Z' }) } })
   await open(page)

@@ -27,14 +27,6 @@ function asSelection(field: string, choice: Choice): Selection {
   return choice === 'custom' ? { field, preset: choice, bounds: {} } : { field, preset: choice }
 }
 
-function sameSelection(a: Selection, b: Selection) {
-  if (a.field !== b.field || a.preset !== b.preset) return false
-  if (a.preset === 'custom' && b.preset === 'custom') {
-    return a.bounds.from === b.bounds.from && a.bounds.before === b.bounds.before
-  }
-  return selectedKey(a) === selectedKey(b)
-}
-
 class TimeRangePicker extends LitElement implements Picker {
   static override properties = {
     context: { attribute: false }, fields: { attribute: false }, presets: { attribute: false },
@@ -69,9 +61,9 @@ class TimeRangePicker extends LitElement implements Picker {
   set selection(value: Picker['selection']) {
     const previous = this.current
     this.reflected = value
-    if (sameSelection(previous, this.current)) return
+    if (this.sameSelection(previous, this.current)) return
     if (this.draft) this.dismiss()
-    this.preserved = value?.preset === 'custom' && this.offered && sameSelection(this.offered, value)
+    this.preserved = value?.preset === 'custom' && this.offered && this.sameSelection(this.offered, value)
       ? { ...value.bounds } : {}
     this.offered = undefined
   }
@@ -145,7 +137,7 @@ class TimeRangePicker extends LitElement implements Picker {
         const preserved: { from?: string; before?: string } = {}
         for (const side of ['from', 'before'] as const) {
           const applied = this.selection?.preset === 'custom' && this.selection.bounds[side]
-          if (applied && (this.preserved[side] === applied || this.inLimits(side, applied))) {
+          if (applied && (this.sameInstant(this.preserved[side], applied) || this.inLimits(side, applied))) {
             preserved[side] = applied
           }
           const editing = this.draft?.preset === 'custom' && this.endpoint(side)
@@ -199,13 +191,32 @@ class TimeRangePicker extends LitElement implements Picker {
     if (date <= max) return true
     if (side !== 'before') return false
     const edge = this.service.toInstant(nextDay(max) + 'T00:00', this.zone)
-    if (!edge) return false
-    // Compare canonical instants, including offset input and ambiguous local midnight.
-    const normalized = this.service.resolveRange({
-      selection: { field: 'end', preset: 'custom', bounds: { before: instant } },
-      timeZone: this.zone, now: this.clock, firstDayOfWeek: 1
+    return this.sameInstant(instant, edge)
+  }
+
+  // A host can normalize an offset or trim fractional zeros when reflecting a selection.
+  // Custom bounds use the wire parser even in limited mode, without sampling a new clock.
+  private canonical(instant: string) {
+    const result = this.service.resolveRange({
+      selection: { field: 'instant', preset: 'custom', bounds: { from: instant } },
+      timeZone: 'UTC', now: instant, firstDayOfWeek: 1
     })
-    return normalized.ok && normalized.range.before === edge
+    return result.ok ? result.range.from : undefined
+  }
+
+  private sameInstant(a?: string, b?: string) {
+    if (a === b) return true
+    if (!a || !b) return false
+    const instant = this.canonical(a)
+    return instant !== undefined && instant === this.canonical(b)
+  }
+
+  private sameSelection(a: Selection, b: Selection) {
+    if (a.field !== b.field || a.preset !== b.preset) return false
+    if (a.preset === 'custom' && b.preset === 'custom') {
+      return this.sameInstant(a.bounds.from, b.bounds.from) && this.sameInstant(a.bounds.before, b.bounds.before)
+    }
+    return selectedKey(a) === selectedKey(b)
   }
 
   private resolve(selection: Selection, source: 'applied' | 'draft' | 'configuration') {
@@ -214,8 +225,8 @@ class TimeRangePicker extends LitElement implements Picker {
         const instant = selection.bounds[side]
         if (!instant) continue
         const editor = this.editors[side]
-        const retained = source === 'applied' ? this.preserved[side] === instant
-          : editor.redisplayed && editor.exact === instant
+        const retained = source === 'applied' ? this.sameInstant(this.preserved[side], instant)
+          : editor.redisplayed && this.sameInstant(editor.exact, instant)
         if (!retained && !this.inLimits(side, instant)) return { ok: false } as const
       }
     }
@@ -301,7 +312,7 @@ class TimeRangePicker extends LitElement implements Picker {
     this.begin(this.current)
     for (const side of ['from', 'before'] as const) {
       const editor = this.editors[side]
-      editor.redisplayed = !!editor.exact && editor.exact === this.preserved[side]
+      editor.redisplayed = !!editor.exact && this.sameInstant(editor.exact, this.preserved[side])
     }
     document.addEventListener('pointerdown', this.outside)
     document.addEventListener('focusin', this.outside)

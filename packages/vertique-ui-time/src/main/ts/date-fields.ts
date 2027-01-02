@@ -13,6 +13,8 @@ function isDay(value: string) {
 class DateField extends LitElement implements DateFieldElement {
   static formAssociated = true
   static override properties = {
+    // Replay pre-upgrade property assignments through the synchronous native accessor.
+    name: { attribute: false, noAccessor: true },
     context: { attribute: false }, label: {}, help: {}, error: {},
     value: { attribute: false }, defaultValue: { attribute: 'value' },
     required: { type: Boolean, reflect: true }, disabled: { type: Boolean }
