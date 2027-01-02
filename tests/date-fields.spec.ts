@@ -59,14 +59,21 @@ window.ready = (async () => {
     date.name = 'day'
     stamp.name = 'at'
   }
-  if (mode === 'pre-named') nameFields()
+  const detached = mode === 'detached'
+  if (detached) date.remove()
+  const preNamed = detached || mode === 'pre-named' || mode === 'rename-on-upgrade'
+  if (preNamed) nameFields()
   time.registerDateField?.()
   time.registerDateField?.()
   if (customElements.get('vertique-date-time-field')) throw Error('Unexpected date-time registration')
   time.registerDateTimeField?.()
   time.registerDateTimeField?.()
   window.registerCalendar = time.registerCalendar
-  if (mode !== 'pre-named') nameFields()
+  if (detached) {
+    customElements.upgrade(date)
+    date.name = 'due'
+  }
+  if (!preNamed) nameFields()
   for (const field of [date, stamp]) {
     for (const type of ['input', 'change']) {
       field.addEventListener(type, () => window.edits.push([field.name, type, field.value]))
@@ -76,6 +83,18 @@ window.ready = (async () => {
     required: true, defaultValue: '2027-01-02', value: '2027-01-02' })
   const value = mode ? '2027-01-01T10:30:00.123456Z' : ''
   Object.assign(stamp, { context, label: 'Start time', defaultValue: value, value })
+  if (detached) form.prepend(date)
+  if (mode === 'rename-on-upgrade') {
+    date.name = 'due'
+    stamp.name = ''
+    const snapshot = () => ({
+      names: [date, stamp].map(field => field.getAttribute('name') ?? ''),
+      data: [...new FormData(form)]
+    })
+    window.beforeRender = snapshot()
+    await Promise.all([date.updateComplete, stamp.updateComplete])
+    window.afterRender = snapshot()
+  }
 })()
 `
 
@@ -165,6 +184,28 @@ test('Names set before registration survive upgrade and remain synchronous', asy
     { names: ['', ''], data: [['note', '']] }
   ])
   expect(await edits(page)).toEqual([])
+})
+
+test('Names changed immediately after upgrade survive the first render', async ({ fields, page }) => {
+  await fields.open('rename-on-upgrade')
+  const expected = { names: ['due', ''], data: [['due', '2027-01-02'], ['note', '']] }
+  expect(await page.evaluate(() => (window as any).beforeRender)).toEqual(expected)
+  expect(await page.evaluate(() => (window as any).afterRender)).toEqual(expected)
+  expect(await edits(page)).toEqual([])
+})
+
+test('Detached upgrade preserves the latest name through connection and reconnection', async ({ fields, page }) => {
+  await fields.open('detached')
+  const field = page.locator('vertique-date-field')
+  for (const reconnect of [false, true]) {
+    if (reconnect) await field.evaluate(el => {
+      el.remove()
+      document.forms[0].prepend(el)
+    })
+    await expect(day(page)).toBeVisible()
+    await expect(field).toHaveAttribute('name', 'due')
+    expect(await data(page)).toEqual([['due', '2027-01-02'], ['at', instant], ['note', '']])
+  }
 })
 
 test('Synchronous form state follows error, disabled and required changes', async ({ fields, page }) => {
