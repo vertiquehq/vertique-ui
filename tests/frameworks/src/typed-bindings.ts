@@ -2,10 +2,13 @@
 // declarations. Every `@ts-expect-error` line must fail to compile, or this file fails.
 import type { FormElement, FormElementEventMap, FormValidation } from '@vertique/ui-forms'
 import type { VertiqueTableElement, VertiqueTableElementEventMap } from '@vertique/ui-table'
+import type { TimeRangePickerElement, TimeRangePickerElementEventMap } from '@vertique/ui-time'
 import type {} from '@vertique/ui-forms/svelte'
 import type {} from '@vertique/ui-forms/vue'
 import type {} from '@vertique/ui-table/svelte'
 import type {} from '@vertique/ui-table/vue'
+import type {} from '@vertique/ui-time/svelte'
+import type {} from '@vertique/ui-time/vue'
 import type { SvelteHTMLElements } from 'svelte/elements'
 import type { GlobalComponents } from 'vue'
 
@@ -17,8 +20,13 @@ const assert = <T extends true>(): T | undefined => undefined
 export function plain(): void {
   const form = document.createElement('vertique-form')
   const table = document.createElement('vertique-table')
+  const picker = document.createElement('vertique-time-range-picker')
   assert<Equal<typeof form, FormElement>>()
   assert<Equal<typeof table, VertiqueTableElement>>()
+  assert<Equal<typeof picker, TimeRangePickerElement>>()
+  picker.addEventListener('vertique-time-range-change', event => { picker.selection = event.detail.selection })
+  // @ts-expect-error A custom selection needs bounds.
+  picker.selection = { field: 'created', preset: 'custom' }
 
   form.addEventListener('vertique-form-dirty', event => { const dirty: boolean = event.detail.dirty; void dirty })
   // @ts-expect-error The dirty detail has no such field.
@@ -57,6 +65,11 @@ export function vue(): void {
   void readOnly
   const tableProps: VueProps<'vertique-table'> = { caption: 'Items', selectable: true }
   void tableProps
+  const timeProps: VueProps<'vertique-time-range-picker'> = { selection: { field: 'created', preset: '24h' } }
+  void timeProps
+  // @ts-expect-error A custom selection needs bounds.
+  const missingBounds: VueProps<'vertique-time-range-picker'> = { selection: { field: 'created', preset: 'custom' } }
+  void missingBounds
   // @ts-expect-error A caption is text.
   const wrongCaption: VueProps<'vertique-table'> = { caption: 3 }
   void wrongCaption
@@ -82,7 +95,7 @@ export function vue(): void {
 
 // ---- Svelte ---------------------------------------------------------------------------------------
 
-type Tag = 'vertique-form' | 'vertique-table'
+type Tag = 'vertique-form' | 'vertique-table' | 'vertique-time-range-picker'
 type SvelteHas<T extends Tag, Key extends string> = Key extends keyof SvelteHTMLElements[T] ? true : false
 
 export function svelte(): void {
@@ -90,6 +103,12 @@ export function svelte(): void {
   // property error. Assert on the declared keys instead.
   assert<SvelteHas<'vertique-form', 'schema'>>()
   assert<SvelteHas<'vertique-table', 'caption'>>()
+  assert<SvelteHas<'vertique-time-range-picker', 'selection'>>()
+  const picker = null as unknown as SvelteHTMLElements['vertique-time-range-picker']
+  assert<Equal<Parameters<NonNullable<(typeof picker)['onvertique-time-range-change']>>[0], TimeRangePickerElementEventMap['vertique-time-range-change']>>()
+  // @ts-expect-error A custom selection needs bounds.
+  const missingBounds: typeof picker = { selection: { field: 'created', preset: 'custom' } }
+  void missingBounds
   assert<SvelteHas<'vertique-form', 'onvertique-form-dirty'>>()
   assert<SvelteHas<'vertique-form', 'class'>>()
   assert<Equal<SvelteHas<'vertique-form', 'dirty'>, false>>()

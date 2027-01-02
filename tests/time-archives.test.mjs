@@ -12,14 +12,11 @@ const base = `vertique-ui-time-${version}`
 // Pin the original Cally license independently of the copy in the source package.
 const digest = 'c48fd407090d6d752b0370d39db55bd750e6dfc678ee252d4c906bddf54132eb'
 
-test('the time tarball carries the complete Cally notice', () => {
-  const archive = join(root, 'target/npm', base + '.tgz')
-  const notice = execFileSync('tar', ['-xOzf', archive, 'package/NOTICE'])
-  assert.equal(createHash('sha256').update(notice).digest('hex'), digest)
-})
-
-test('the time JAR carries the complete Cally notice', () => {
-  const archive = join(directory, 'target', base + '.jar')
-  const notice = execFileSync('unzip', ['-p', archive, 'META-INF/NOTICE'])
-  assert.equal(createHash('sha256').update(notice).digest('hex'), digest)
+test('original notice in both packs', async () => {
+  const original = await readFile(join(directory, 'NOTICE'))
+  assert.equal(createHash('sha256').update(original).digest('hex'), digest)
+  const npm = execFileSync('tar', ['-xOzf', join(root, 'target/npm', base + '.tgz'), 'package/NOTICE'])
+  const jar = execFileSync('unzip', ['-p', join(directory, 'target', base + '.jar'), 'META-INF/NOTICE'])
+  assert.deepEqual(npm, original, 'npm NOTICE')
+  assert.deepEqual(jar, original, 'JAR NOTICE')
 })

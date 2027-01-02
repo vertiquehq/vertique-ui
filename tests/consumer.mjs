@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
-import ts from 'typescript'
+import { specifiers } from './module-specifiers.mjs'
 import { buildFrameworks, checkConsoleBindings } from './frameworks/build.mjs'
 import { checkPortability } from '@vertique/ui-build/portability'
 
@@ -44,23 +44,6 @@ async function files(dir, prefix = '') {
     else found.push(path)
   }
   return found
-}
-
-/** Module specifiers a built file imports, statically or lazily. */
-function specifiers(source) {
-  const found = new Set()
-  const file = ts.createSourceFile('bundle.js', source, ts.ScriptTarget.Latest)
-  function visit(node) {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier) found.add(node.moduleSpecifier.text)
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const target = node.arguments[0]
-      if (target && ts.isStringLiteralLike(target)) found.add(target.text)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(file)
-  return [...found]
 }
 
 /** The targets an `exports` map points at, flattened. */

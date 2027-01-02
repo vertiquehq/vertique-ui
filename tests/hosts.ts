@@ -2,7 +2,8 @@
 // a small JSON API behind the same prefix, and a page that deliberately breaks the policy.
 
 import { createServer } from 'node:http'
-import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir, mkdir, writeFile, unlink } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -233,8 +234,8 @@ export async function archiveOf(slug: string): Promise<string | undefined> {
  * Starts the Java archive host: the real jars on a class path, mounted at the prefix, with the same policy.
  * Missing build outputs are an error so CI cannot silently drop a channel.
  */
-export async function javaHost(hostScript: string, withI18n = false): Promise<Host> {
-  const packs = withI18n ? ['core', 'i18n'] : classpathPackages
+export async function javaHost(hostScript: string, withI18n: boolean | 'combined' = false): Promise<Host> {
+  const packs = withI18n === 'combined' ? [...classpathPackages, 'i18n'] : withI18n ? ['core', 'i18n'] : classpathPackages
   const jars: string[] = []
   for (const slug of packs) {
     const jar = await archiveOf(slug)
@@ -244,7 +245,7 @@ export async function javaHost(hostScript: string, withI18n = false): Promise<Ho
   const tests = (await readdir(join(packagesDir, 'vertique-ui-core/target'))).find(name => /-tests\.jar$/.test(name))
   if (!tests) throw Error('Missing core test archive with the loopback host')
   jars.push(join(packagesDir, 'vertique-ui-core/target', tests))
-  const script = join(here, withI18n ? 'target/java-i18n-host.js' : 'target/java-host.js')
+  const script = join(here, 'target', 'java-host-' + randomUUID() + '.js')
   await mkdir(dirname(script), { recursive: true })
   await writeFile(script, hostScript)
   const child = spawn('java', ['-cp', jars.join(delimiter), 'dev.vertique.ui.UiFixtureServer',
@@ -258,7 +259,7 @@ export async function javaHost(hostScript: string, withI18n = false): Promise<Ho
       const url = line.substring(6).trim()
       return { url, origin: new URL(url).origin, log: [], close: () => { child.kill() } }
     }
-  } finally { clearTimeout(timer) }
+  } finally { clearTimeout(timer); await unlink(script) }
   child.kill()
   throw Error('Java host exited without a URL')
 }

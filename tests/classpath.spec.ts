@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { specifiers } from './module-specifiers.mjs'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
@@ -40,8 +41,7 @@ test('shipped modules link only by relative path inside the package set', async 
   for (const slug of classpathPackages) {
     for (const file of (await readdir(classpathRoot(slug))).filter(name => name.endsWith('.js'))) {
       const source = await readFile(join(classpathRoot(slug), file), 'utf8')
-      const targets = [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"']+)\1/g)].map(match => match[2]!)
-      for (const target of targets) {
+      for (const target of specifiers(source)) {
         expect(target, slug + '/' + file).toMatch(/^\.{1,2}\//)
         // `../ui-<other>/<file>` is a sibling package folder in the merged resource tree.
         const sibling = /^\.\.\/ui-([a-z]+)\/([\w.-]+)$/.exec(target)

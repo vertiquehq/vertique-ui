@@ -10,6 +10,11 @@ const rules = `
     gap: 1rem;
     min-inline-size: 0;
   }
+  @media (forced-colors: active) {
+    .form :is(input, button, select, textarea):focus-visible {
+      outline: 3px solid CanvasText;
+    }
+  }
   fieldset {
     min-inline-size: 0;
     margin: 0;

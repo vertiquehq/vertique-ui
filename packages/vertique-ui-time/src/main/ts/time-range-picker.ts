@@ -445,6 +445,11 @@ class TimeRangePicker extends LitElement implements Picker {
       padding: .375rem .625rem; border: 1px solid var(--vq-line-strong, currentColor); overflow-wrap: anywhere }
     input[type=text] { display: block; inline-size: 100% }
     input[type=radio] { margin: 0; min-block-size: 1.5rem; min-inline-size: 1.5rem }
+    .switches label { position: relative; min-inline-size: 0 }
+    .switches label::after { content: ''; pointer-events: none; position: absolute; inset-inline-end: 1rem;
+      inset-block-end: 1.1rem; width: .45rem; height: .45rem; transform: rotate(45deg);
+      border-right: 2px solid currentColor; border-bottom: 2px solid currentColor }
+    select { appearance: none; display: block; padding-inline-end: 2.5rem }
     button { cursor: pointer }
     :focus-visible { outline: 2px solid var(--vq-focus, currentColor); outline-offset: -3px }
     [role=alert], [aria-invalid=true] { border-color: var(--vq-danger, currentColor) }

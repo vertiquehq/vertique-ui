@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { classpathHost, classpathRoot, prefix, rowsHostScript } from './hosts.js'
 
 // The optional host provider is a separate module, never a dependency of the tested packs.
-async function provider() {
+export async function provider() {
   const { build } = await import('vite')
   const entry = fileURLToPath(import.meta.resolve('temporal-polyfill/implementation'))
   const result = await build({
