@@ -35,9 +35,18 @@ function daysInMonth(date: Date): number {
   return end.getUTCDate()
 }
 
+// A controlled picker echoes a fresh range object after selection. Keep the live
+// announcement and keyboard cursor when that echo contains the same dates.
+function valueChanged(next: CalendarElement['value'], previous: CalendarElement['value']) {
+  if (next && previous && typeof next === 'object' && typeof previous === 'object') {
+    return next.start !== previous.start || next.end !== previous.end
+  }
+  return next !== previous
+}
+
 class Calendar extends LitElement implements CalendarElement {
   static override properties = {
-    context: { attribute: false }, mode: {}, value: { attribute: false },
+    context: { attribute: false }, mode: {}, value: { attribute: false, hasChanged: valueChanged },
     min: {}, max: {}, today: {}, isDateDisallowed: { attribute: false }, firstDayOfWeek: { attribute: false }
   }
   declare context: CalendarElement['context']

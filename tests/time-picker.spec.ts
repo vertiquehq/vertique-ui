@@ -418,6 +418,25 @@ test('Popover focus', async ({ host, page }) => {
   await expect(trigger(page)).toBeFocused()
 })
 
+test('Custom keeps the calendar announcement when the picker reflects the start', async ({ host, page }) => {
+  await host.mount({ clock: '2027-02-01T12:00:00Z' })
+  await open(page)
+  await radio(page, 'Custom').press('Space')
+  const calendar = dialog(page).locator('vertique-calendar')
+  await calendar.locator('[aria-current="date"]').press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await expect(input(page, 'Start date')).toHaveValue('2027-01-31')
+  await expect(input(page, 'End date')).toHaveValue('')
+  await expect(calendar.getByRole('status')).toHaveText('Start selected, choose end')
+
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Space')
+  await expect(input(page, 'End date')).toHaveValue('2027-02-01')
+  await apply(page).press('Enter')
+  const bounds = { from: '2027-01-31T00:00:00Z', before: '2027-02-02T00:00:00Z' }
+  expect((await state(page)).changes).toEqual([{ selection: custom(bounds), resolvedRange: bounds }])
+})
+
 test('Restored overlap keeps the exact start when the grid supplies the end', async ({ host, page }) => {
   const start = { from: '2026-11-01T06:30:00.123456Z' }
   await host.mount({
