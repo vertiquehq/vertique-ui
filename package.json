@@ -22,16 +22,17 @@
     "test:examples": "tsc --noEmit -p catalogue && tsc --noEmit -p examples/standalone && pnpm --filter @vertique/example exec vitest run && pnpm --filter @vertique/catalogue exec vitest run"
   },
   "devDependencies": {
-    "@vertique/ui-build": "workspace:*",
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.0",
     "@types/node": "24.19.5",
+    "@vertique/ui-build": "workspace:*",
+    "@vertique/ui-testing": "workspace:*",
     "@vitest/coverage-v8": "5.1.2",
     "axe-core": "4.14.1",
     "lit": "3.3.3",
+    "temporal-polyfill": "1.0.9",
     "typescript": "6.0.3",
     "vite": "8.4.4",
-    "vitest": "5.1.2",
-    "@vertique/ui-testing": "workspace:*"
+    "vitest": "5.1.2"
   }
 }

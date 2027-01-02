@@ -113,7 +113,7 @@ export function createEnglishLocale(): DisposableLocaleContext {
   }
 
   return {
-    language: 'en', direction: 'ltr', timeZone: instants.resolvedOptions().timeZone,
+    language: 'en', formatLocale: 'en', direction: 'ltr', timeZone: instants.resolvedOptions().timeZone,
     formatMessage,
     formatRich: (message, values) => [formatMessage(message, values)],
     number: value => Number.isFinite(value) ? numbers.format(value) : '',

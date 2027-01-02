@@ -26,7 +26,7 @@ const license = await readFile(join(root, 'LICENSE'), 'utf8')
 assert.ok(license.startsWith('MIT License\n') && license.includes('Permission is hereby granted'), 'Expected the MIT license')
 const parent = await readFile(join(root, 'pom.xml'), 'utf8')
 assert.match(parent, /<licenses>\s*<license>\s*<name>MIT<\/name>/)
-const bundled = new Set(['ui-core', 'ui-design', 'ui-table', 'ui-i18n'])
+const bundled = new Set(['ui-core', 'ui-design', 'ui-table', 'ui-time', 'ui-i18n'])
 
 function checkArchive(path, notice) {
   const npm = path.endsWith('.tgz')

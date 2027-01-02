@@ -3,19 +3,28 @@
 > **Status:** Alpha
 > **Package:** `@vertique/ui-time`
 > **Artifact:** `dev.vertique.ui:vertique-ui-time`
-> **Depends on:** `@vertique/ui-core`
+> **Depends on:** `@vertique/ui-core`, `lit`
 
 Use the range types to keep the operator’s selection separate from the bounds sent to a list.
-Both the root and `/range` entries are safe to import without a browser. This initial package
-provides declarations only. Neither entry registers elements or installs a time provider.
+Both the root and `/range` entries are safe to import without a browser. Neither entry registers elements or installs a time provider.
 
 ```ts
-import type { RangeInput, Selection } from '@vertique/ui-time/range'
+import { createTimeService, timeFor, weekStart, type RangeInput, type Selection } from '@vertique/ui-time/range'
 
+// The host installs the optional provider and owns hostLocale and its disposal.
+const time = await createTimeService({
+  fallback: async () => (await import('temporal-polyfill/implementation')).Temporal
+}).catch(() => {
+  showLocalizedTimeWarning()
+  return timeFor(hostLocale)
+})
+const locale = time.withLocale(hostLocale)
 const selection: Selection = { field: 'created', preset: '24h' }
 const input: RangeInput = {
-  selection, now: '2027-01-02T12:00:00Z', timeZone: 'UTC', firstDayOfWeek: 1
+  selection, now: '2027-01-02T12:00:00Z', timeZone: locale.timeZone, firstDayOfWeek: weekStart(locale)
 }
+const result = time.resolveRange(input)
+if (result.ok) list(result.range)
 ```
 
 A `Day` is a calendar date. An `Instant` includes a UTC designator or offset. Keep up to six
@@ -26,3 +35,45 @@ Reuse resolved bounds when paging. Sample the clock again when starting a new li
 `TimeService` describes synchronous calculations after initialization. The optional
 `TimeOptions.fallback` loads a compatible Temporal namespace for its host. The public types
 require ES2023 and DOM declarations and do not require ambient Temporal types.
+
+Initialize once before mounting. Native Temporal wins. Without a compatible native namespace,
+the factory invokes the optional loader once and rejects with `TimeConfigurationError` on failure.
+Pass the **returned locale** to the UI context. Passing the original loses the fallback on older
+engines. The facade forwards locale updates and subscriptions. It never changes globals.
+Without civil support, `timeFor` still supports exact Custom instants, elapsed durations and Any.
+A failed resolution must block submission. Never treat it as an unrestricted search.
+
+`wallTime` converts an instant to local time. `toInstant` accepts a date, T and a 24-hour time
+with optional seconds. An overlap uses the earlier instant. A gap moves forward by the offset
+change. Retain untouched instants separately. Both methods return `undefined` on invalid or
+unavailable conversion. Wire timestamps require seconds and Z or an offset up to ±18:00.
+UTC years must fall between 0001 and 9999. Calendar periods use the configured zone and
+the ISO weekday returned by `weekStart`. An explicit weekday from 1 through 7 overrides locale data.
+
+## Inline calendar
+
+```ts
+import { registerCalendar } from '@vertique/ui-time'
+
+await registerCalendar()
+const calendar = document.createElement('vertique-calendar')
+calendar.context = { locale }
+calendar.mode = 'range'
+calendar.min = '2027-01-01'
+calendar.value = { start: '2027-01-31' }
+calendar.addEventListener('vertique-range-change', event => showDays(event.detail))
+container.append(calendar)
+calendar.focus()
+```
+
+Registration loads the calendar on demand and is safe to repeat. The default single mode emits
+`vertique-date-change` with `{ value }`. Range mode emits `vertique-range-start` with `{ start }`,
+then `vertique-range-change` with ordered, inclusive `{ start, end }`. Programmatic updates are silent.
+Only endpoints must satisfy `min`, `max` and `isDateDisallowed(day)`. Pass `today` to override
+the current date in the locale's zone. Pass the same ISO `firstDayOfWeek` as the listing.
+
+Range mode shows two months from 640 CSS pixels of available width. Arrow keys move by day or
+week, Home and End reach week edges, Page Up and Page Down change month, and Shift changes
+the step to a year. Enter or Space selects. Disallowed days remain reachable. Without civil
+support the calendar explains why editing is unavailable. The Lit port includes the Cally MIT
+notice in both distribution formats.

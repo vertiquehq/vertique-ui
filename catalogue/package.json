@@ -20,6 +20,7 @@
     "@vertique/ui-core": "workspace:*",
     "@vertique/ui-design": "workspace:*",
     "@vertique/ui-forms": "workspace:*",
+    "@vertique/ui-time": "workspace:*",
     "@vertique/ui-table": "workspace:*",
     "lit": "3.3.3",
     "storybook": "11.0.7",

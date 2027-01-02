@@ -23,6 +23,10 @@ preferences, number and date formats and time zone. A host needs no FormatJS of 
 [ICU MessageFormat](https://unicode-org.github.io/icu/userguide/format_parse/messages/): `plural`, `select`, `selectordinal`,
 `number`, `date` and `time` styles and skeletons. Formatted text and values are always text, never markup.
 
+Read `locale.formatLocale` for the effective date and number formatting tag. It changes with the
+committed locale snapshot, even when the message language stays the same. A failed update keeps
+the previous tag. Refresh labels from a locale subscription.
+
 **Define messages once, at module level.** A descriptor has an id, the English text and a description for translators:
 
 ```ts
