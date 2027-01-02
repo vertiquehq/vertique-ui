@@ -13,12 +13,13 @@ function isDay(value: string) {
 class DateField extends LitElement implements DateFieldElement {
   static formAssociated = true
   static override properties = {
-    context: { attribute: false }, name: { reflect: true }, label: {}, help: {}, error: {},
+    context: { attribute: false }, label: {}, help: {}, error: {},
     value: { attribute: false }, defaultValue: { attribute: 'value' },
     required: { type: Boolean, reflect: true }, disabled: { type: Boolean }
   }
   declare context: DateFieldElement['context']
-  declare name: string
+  get name() { return this.getAttribute('name') ?? '' }
+  set name(value: string) { this.setAttribute('name', value) }
   declare label: string
   declare help: string
   private externalError = ''
@@ -57,7 +58,7 @@ class DateField extends LitElement implements DateFieldElement {
 
   constructor() {
     super()
-    this.name = this.label = this.help = this.error = this.defaultValue = ''
+    this.label = this.help = this.error = this.defaultValue = ''
     this.required = false
   }
 

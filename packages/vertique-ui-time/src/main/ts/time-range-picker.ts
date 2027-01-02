@@ -8,7 +8,7 @@ const elapsed = ['15m', '1h', '24h', '7d'] as const
 const standard = [...elapsed, 'today', 'yesterday', 'week', 'lastWeek', 'month', 'lastMonth', 'year', 'custom'] as const
 type Choice = Standard | 'custom' | 'any' | Preset
 type Side = keyof Bounds
-interface Endpoint { date: string; time: string; exact?: string }
+interface Endpoint { date: string; time: string; exact?: string; redisplayed?: boolean }
 const keyOf = (item: Choice) => typeof item === 'string' ? item : item.key
 const selectedKey = (item: Selection) => item.preset === 'extra' ? item.key : item.preset
 const blank = (): Endpoint => ({ date: '', time: '' })
@@ -27,6 +27,14 @@ function asSelection(field: string, choice: Choice): Selection {
   return choice === 'custom' ? { field, preset: choice, bounds: {} } : { field, preset: choice }
 }
 
+function sameSelection(a: Selection, b: Selection) {
+  if (a.field !== b.field || a.preset !== b.preset) return false
+  if (a.preset === 'custom' && b.preset === 'custom') {
+    return a.bounds.from === b.bounds.from && a.bounds.before === b.bounds.before
+  }
+  return selectedKey(a) === selectedKey(b)
+}
+
 class TimeRangePicker extends LitElement implements Picker {
   static override properties = {
     context: { attribute: false }, fields: { attribute: false }, presets: { attribute: false },
@@ -40,13 +48,33 @@ class TimeRangePicker extends LitElement implements Picker {
   declare presets: Picker['presets']
   declare defaultPreset: Picker['defaultPreset']
   declare anyTime: Picker['anyTime']
-  declare min: Picker['min']
-  declare max: Picker['max']
+  private minimum?: string
+  private maximum?: string
+  get min() { return this.minimum }
+  set min(day: Picker['min']) {
+    if (day !== this.minimum) this.resetLimits()
+    this.minimum = day
+  }
+  get max() { return this.maximum }
+  set max(day: Picker['max']) {
+    if (day !== this.maximum) this.resetLimits()
+    this.maximum = day
+  }
   declare fixedBounds: Picker['fixedBounds']
   declare now: Picker['now']
   declare firstDayOfWeek: Picker['firstDayOfWeek']
   declare timeZones: Picker['timeZones']
-  declare selection: Picker['selection']
+  private reflected?: Selection
+  get selection() { return this.reflected }
+  set selection(value: Picker['selection']) {
+    const previous = this.current
+    this.reflected = value
+    if (sameSelection(previous, this.current)) return
+    if (this.draft) this.dismiss()
+    this.preserved = value?.preset === 'custom' && this.offered && sameSelection(this.offered, value)
+      ? { ...value.bounds } : {}
+    this.offered = undefined
+  }
   declare resolvedRange: Picker['resolvedRange']
   declare issues: Picker['issues']
 
@@ -65,8 +93,10 @@ class TimeRangePicker extends LitElement implements Picker {
   private get today() { return this.service.wallTime(this.clock, this.zone)?.split('T')[0] }
   private subscription?: () => void
   private zone = ''
-  // A zone switch redisplays previously valid instants, including resolved day edges.
-  private preserved: Record<Side, Set<string>> = { from: new Set(), before: new Set() }
+  // Only an applied selection and the next matching commit echo survive a zone change.
+  // An uncommitted endpoint carries its own redisplay state until edited or dismissed.
+  private preserved: Bounds = {}
+  private offered?: Selection
   private clock = ''
   private draft?: Selection
   private editors = { from: blank(), before: blank() }
@@ -95,16 +125,14 @@ class TimeRangePicker extends LitElement implements Picker {
     super.disconnectedCallback()
   }
 
+  private resetLimits() {
+    this.preserved = {}
+    this.offered = undefined
+    this.editors.from.redisplayed = this.editors.before.redisplayed = false
+  }
+
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('min') || changes.has('max')) this.preserved = { from: new Set(), before: new Set() }
-    if (changes.has('selection')) {
-      for (const side of ['from', 'before'] as const) {
-        const value = this.selection?.preset === 'custom' && this.selection.bounds[side]
-        if (!value || !this.preserved[side].has(value)) this.preserved[side].clear()
-        else this.preserved[side] = new Set([value])
-      }
-    }
-    if (this.draft && (changes.has('selection') || !this.allowed(this.draft))) this.dismiss()
+    if (this.draft && !this.allowed(this.draft)) this.dismiss()
     if (changes.has('context') && this.isConnected) this.subscribe()
     if (!this.clock || changes.has('now')) this.sample()
   }
@@ -114,17 +142,18 @@ class TimeRangePicker extends LitElement implements Picker {
     const sync = () => {
       const zone = this.locale.timeZone
       if (this.zone && zone !== this.zone) {
+        const preserved: { from?: string; before?: string } = {}
         for (const side of ['from', 'before'] as const) {
           const applied = this.selection?.preset === 'custom' && this.selection.bounds[side]
-          const editing = this.draft?.preset === 'custom' && this.endpoint(side)
-          const keep = new Set<string>()
-          if (applied && this.inLimits(side, applied)) keep.add(applied)
-          if (editing && this.inLimits(side, editing)) {
-            keep.add(editing)
-            this.editors[side] = this.restore(editing, zone)
+          if (applied && (this.preserved[side] === applied || this.inLimits(side, applied))) {
+            preserved[side] = applied
           }
-          this.preserved[side] = keep
+          const editing = this.draft?.preset === 'custom' && this.endpoint(side)
+          if (editing && (this.editors[side].redisplayed || this.inLimits(side, editing))) {
+            this.editors[side] = { ...this.restore(editing, zone), redisplayed: true }
+          }
         }
+        this.preserved = preserved
         this.syncGrid()
         this.notice = this.message('changedZone', { zone })
       }
@@ -151,7 +180,7 @@ class TimeRangePicker extends LitElement implements Picker {
         if (!timeZone || /^[+-]/.test(timeZone)) return false
         new Intl.DateTimeFormat('en', { timeZone })
       }
-      return this.resolve({ field: this.current.field, preset: 'any' }, false).ok
+      return this.resolve({ field: this.current.field, preset: 'any' }, 'configuration').ok
     } catch { return false }
   }
 
@@ -161,7 +190,7 @@ class TimeRangePicker extends LitElement implements Picker {
   }
 
   private inLimits(side: Side, instant: string) {
-    if (!this.service.civilAvailable || this.preserved[side].has(instant)) return true
+    if (!this.service.civilAvailable) return true
     const wall = this.service.wallTime(instant, this.zone)
     const max = this.max ?? this.today
     if (!wall || !max) return false
@@ -179,18 +208,22 @@ class TimeRangePicker extends LitElement implements Picker {
     return normalized.ok && normalized.range.before === edge
   }
 
-  private resolve(selection: Selection, constrain = true) {
+  private resolve(selection: Selection, source: 'applied' | 'draft' | 'configuration') {
     if (selection.preset === 'custom') {
-      const { from, before } = selection.bounds
-      if ((from && !this.inLimits('from', from)) || (before && !this.inLimits('before', before))) {
-        return { ok: false } as const
+      for (const side of ['from', 'before'] as const) {
+        const instant = selection.bounds[side]
+        if (!instant) continue
+        const editor = this.editors[side]
+        const retained = source === 'applied' ? this.preserved[side] === instant
+          : editor.redisplayed && editor.exact === instant
+        if (!retained && !this.inLimits(side, instant)) return { ok: false } as const
       }
     }
     return this.service.resolveRange({
       selection, now: this.clock, timeZone: this.zone,
       firstDayOfWeek: weekStart(this.locale, this.firstDayOfWeek),
       extras: this.choices.filter((choice): choice is Preset => typeof choice === 'object'),
-      fixedBounds: constrain ? this.fixedBounds?.[selection.field] : undefined
+      fixedBounds: source === 'configuration' ? undefined : this.fixedBounds?.[selection.field]
     })
   }
 
@@ -231,9 +264,9 @@ class TimeRangePicker extends LitElement implements Picker {
 
   checkValidity() {
     if (!this.configured() || (this.draft && !this.allowed(this.draft))) return false
-    if (!this.draft) return this.resolve(this.current).ok
+    if (!this.draft) return this.resolve(this.current, 'applied').ok
     const selection = this.tentative()
-    const valid = !!selection && this.resolve(selection).ok
+    const valid = !!selection && this.resolve(selection, 'draft').ok
     if (!valid || this.dirty) {
       this.attempted = true
       this.requestUpdate()
@@ -264,7 +297,12 @@ class TimeRangePicker extends LitElement implements Picker {
   private async toggle() {
     if (this.draft) return this.dismiss(true)
     this.sample()
+    this.offered = undefined
     this.begin(this.current)
+    for (const side of ['from', 'before'] as const) {
+      const editor = this.editors[side]
+      editor.redisplayed = !!editor.exact && editor.exact === this.preserved[side]
+    }
     document.addEventListener('pointerdown', this.outside)
     document.addEventListener('focusin', this.outside)
     await this.updateComplete
@@ -327,7 +365,7 @@ class TimeRangePicker extends LitElement implements Picker {
 
   private commit() {
     const selection = this.tentative()
-    const result = selection && this.configured() && this.allowed(selection) && this.resolve(selection)
+    const result = selection && this.configured() && this.allowed(selection) && this.resolve(selection, 'draft')
     if (!selection || !result || !result.ok) {
       this.attempted = true
       this.requestUpdate()
@@ -349,6 +387,8 @@ class TimeRangePicker extends LitElement implements Picker {
         }
       }
     }
+    this.offered = selection.preset === 'custom' && this.service.civilAvailable
+      ? { ...selection, bounds: { ...selection.bounds } } : undefined
     this.notice = notices.join(' ')
     this.dismiss(true)
     this.dispatchEvent(new CustomEvent('vertique-time-range-change', {
@@ -357,13 +397,14 @@ class TimeRangePicker extends LitElement implements Picker {
   }
 
   private choose(choice: Choice) {
-    if (choice === 'custom' && this.draft?.preset === choice) return
-    this.begin(asSelection(this.draft!.field, choice))
+    if (!this.draft || (choice === 'custom' && this.draft.preset === choice)) return
+    this.begin(asSelection(this.draft.field, choice))
     this.edited()
     if (choice !== 'custom') this.commit()
   }
 
   private switchField(event: Event) {
+    if (!this.draft) return
     this.begin(asSelection((event.target as HTMLSelectElement).value, this.initial!))
     this.edited()
     if (this.draft?.preset !== 'custom') this.commit()
@@ -396,6 +437,7 @@ class TimeRangePicker extends LitElement implements Picker {
             event.stopPropagation()
             endpoint[part] = (event.target as HTMLInputElement).value
             endpoint.exact = undefined
+            endpoint.redisplayed = false
             this.edited()
           }}>
       </label>`)}
@@ -420,7 +462,7 @@ class TimeRangePicker extends LitElement implements Picker {
 
   private dialog(draft: Selection) {
     const selection = this.tentative()
-    const resolved = selection && this.resolve(selection)
+    const resolved = selection && this.resolve(selection, 'draft')
     const invalid = !resolved?.ok && (this.attempted || !this.dirty)
     const civil = this.service.civilAvailable
     return html`<div role="dialog" popover="manual" aria-label=${this.message('title')}
@@ -463,7 +505,7 @@ class TimeRangePicker extends LitElement implements Picker {
     const selection = this.current
     const field = this.fields.find(item => item.key === selection.field)!
     const label = this.label(this.choices.find(item => keyOf(item) === selectedKey(selection))!)
-    const resolved = this.resolve(selection)
+    const resolved = this.resolve(selection, 'applied')
     const range = this.resolvedRange ?? (resolved.ok ? resolved.range : undefined)
     return html`<button type="button" aria-expanded=${String(!!this.draft)} aria-haspopup="dialog"
       @click=${this.toggle} @focus=${() => { if (this.draft && this.matches(':focus-visible')) { this.checkValidity(); this.dismiss() } }}>

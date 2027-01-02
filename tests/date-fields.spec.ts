@@ -159,7 +159,9 @@ test('Synchronous form state follows error, disabled and required changes', asyn
       disabled: change(day, { disabled: true }),
       enabled: change(day, { disabled: false }),
       required: change(stamp, { required: true }),
-      optional: change(stamp, { required: false })
+      optional: change(stamp, { required: false }),
+      renamed: change(day, { name: 'appointment' }),
+      unnamed: change(day, { name: '' })
     }
   })
   const restored = { data: initial, valid: true }
@@ -169,7 +171,9 @@ test('Synchronous form state follows error, disabled and required changes', asyn
     disabled: { data: [['at', ''], ['note', '']], valid: true },
     enabled: restored,
     required: { data: [['day', '2027-01-02'], ['note', '']], valid: false },
-    optional: restored
+    optional: restored,
+    renamed: { data: [['appointment', '2027-01-02'], ['at', ''], ['note', '']], valid: true },
+    unnamed: { data: [['at', ''], ['note', '']], valid: true }
   })
   expect(await edits(page)).toEqual([])
 })

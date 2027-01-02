@@ -195,6 +195,13 @@ it.each([2, 200, 201])('Rejects duplicate states in a list of %i items', length 
   expect(controller.summary()).toEqual([expect.objectContaining({ message: expect.stringMatching(/^en .+/) })])
 })
 
+it('Rejects sparse state lists with a localized summary', () => {
+  const controller = stateList()
+  expect(controller.validate({ states: ['open'] })).toBe(true)
+  expect(controller.validate({ states: new Array<string>(1) })).toBe(false)
+  expect(controller.summary()).toEqual([{ message: expect.stringMatching(/^en .+/) }])
+})
+
 it('Enforces the generated form row limit even for distinct states', () => {
   const controller = stateList()
   const states = Array.from({ length: forms.LIMITS.arrayItems }, (_, index) => String(index))

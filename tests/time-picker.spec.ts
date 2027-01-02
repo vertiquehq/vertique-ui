@@ -451,6 +451,79 @@ test('Restored maximum rejects a microsecond past exclusive midnight', async ({ 
   await expect(input(page, 'End time')).toHaveValue(/^06:00(:00)?$/)
   await apply(page).click()
   expect((await state(page)).changes).toEqual([committed])
+  expect(await picker(page).evaluate(el => {
+    Object.assign(el, { max: '2026-03-28' })
+    return (el as any).checkValidity()
+  }), 'Tightening the limit takes effect before the next render').toBe(false)
+})
+
+test('Only applying a draft preserves its day edge after a zone change', async ({ host, page }) => {
+  const bounds = { before: '2027-01-03T00:00:00Z' }
+  const committed = { selection: custom(bounds), resolvedRange: bounds }
+  for (const accept of [true, false]) {
+    await host.mount({ props: { max: '2027-01-02', timeZones: ['UTC', 'Asia/Tokyo'] } })
+    await edit(page)
+    await input(page, 'End date').fill('2027-01-02')
+    await updateLocale(page, { timeZone: 'Asia/Tokyo' })
+    await expect(input(page, 'End time')).toHaveValue(/^09:00(:00)?$/)
+    await (accept ? apply(page) : cancel(page)).click()
+    expect((await state(page)).changes).toEqual(accept ? [committed] : [])
+    await set(page, committed)
+    expect(await valid(page), 'A fresh restore after Cancel must respect Tokyo midnight').toBe(accept)
+  }
+})
+
+test('Cancel after a zone change preserves only the committed end', async ({ host, page }) => {
+  const bounds = { before: '2027-01-03T00:00:00Z' }
+  const props = { max: '2027-01-02', timeZones: ['UTC', 'Asia/Tokyo'], selection: custom(bounds), resolvedRange: bounds }
+  await host.mount({ props })
+  await open(page)
+  await input(page, 'End date').fill('2027-01-02')
+  await input(page, 'End time').fill('23:00')
+  await updateLocale(page, { timeZone: 'Asia/Tokyo' })
+  await expect(input(page, 'End time')).toHaveValue(/^08:00(:00)?$/)
+  await cancel(page).click()
+  expect(await valid(page)).toBe(true)
+  await outer(page).click()
+  expect(await state(page)).toMatchObject({ changes: [], requests: [bounds] })
+  const discarded = { before: '2027-01-02T23:00:00Z' }
+  await set(page, { selection: custom(discarded), resolvedRange: discarded })
+  expect.soft(await valid(page), 'Restoring the discarded end must respect Tokyo midnight').toBe(false)
+
+  await host.mount({ props })
+  await updateLocale(page, { timeZone: 'Asia/Tokyo' })
+  await open(page)
+  await expect(input(page, 'End time')).toHaveValue(/^09:00(:00)?$/)
+  await input(page, 'Start date').fill('2027-01-02')
+  await apply(page).click()
+  const edited = { from: '2027-01-01T15:00:00Z', ...bounds }
+  expect((await state(page)).changes).toEqual([{ selection: custom(edited), resolvedRange: edited }])
+  expect(await valid(page)).toBe(true)
+})
+
+test('An equivalent selection echo preserves a partial draft and blocks submission', async ({ host, page }) => {
+  const selection = { field: 'created', preset: '24h' }
+  await host.mount({ props: { selection } })
+  await edit(page)
+  await input(page, 'Start date').fill('2027-01-')
+  await set(page, { selection: { ...selection }, issues: [] })
+  await page.keyboard.press('Control+Enter')
+  expect(await state(page)).toMatchObject({ changes: [], requests: [] })
+  await expect(input(page, 'Start date')).toHaveValue('2027-01-')
+})
+
+test('Replacing a selection immediately prevents committing a stale draft', async ({ host, page }) => {
+  await host.mount({ props: { selection: custom({ from: '2027-01-01T10:00:00Z' }) } })
+  await open(page)
+  await input(page, 'Start time').fill('11:00')
+  await apply(page).evaluate(button => {
+    const root = button.getRootNode() as ShadowRoot
+    Object.assign(root.host, { selection: { field: 'created', preset: '1h' } })
+    ;(button as HTMLButtonElement).click()
+  })
+  expect((await state(page)).changes).toEqual([])
+  await expect(dialog(page)).toBeHidden()
+  await expect(trigger(page)).toHaveAccessibleName(/Last hour/)
 })
 
 test('Replaced time field cannot commit the removed field from an open draft', async ({ host, page }) => {
