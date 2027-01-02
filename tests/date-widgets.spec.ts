@@ -45,10 +45,11 @@ fields.register('broken', {
 })
 fields.register('numeric', { types: ['number'], mount() { throw Error('Incompatible type') } })
 window.hosts = {}
-window.mount = async ({ id, loader, timeZone, properties, required, values, fieldModes, hints }) => {
+window.mount = async ({ id, loader, timeZone, properties, required, values, fieldModes, hints, messages }) => {
   const locale = i18n.createLocaleContext({
     languages: ['en'], timeZone,
-    overrides: loader === 'reject' ? { en: { 'forms.time.unavailable': 'Calendar support is limited.' } } : {}
+    overrides: loader === 'reject' ? { en: { 'forms.time.unavailable': 'Calendar support is limited.' } }
+      : messages ? { en: messages } : {}
   })
   const host = window.hosts[id] = { calls: 0, dirty: [], locale }
   function fallback() {
@@ -103,6 +104,7 @@ async function mount(page: Page, options: {
   values?: Record<string, unknown>
   fieldModes?: Record<string, string>
   hints?: Record<string, unknown>
+  messages?: Record<string, string>
 } = {}) {
   const id = options.id ?? 'shift'
   const schema = options.properties ?? properties
@@ -187,6 +189,25 @@ test('Default resolution', async ({ open, page }) => {
   })
   await expect(form.getByText('Host shift editor')).toBeVisible()
   await expect(form.getByRole('button', { name: /Choose date/ })).toHaveCount(0)
+})
+
+test('Localized zone change announces the new zone without editing the payload', async ({ open, page }) => {
+  await open()
+  const form = await mount(page, { messages: {
+    'forms.time.changedZone': 'Shift times now use {zone}.',
+    'time.changedZone': 'Shift times now use {zone}.'
+  } })
+  const at = input(form, 'Start time')
+  await expect(at).toHaveValue('2027-01-01T12:30:00.123456')
+  const notice = form.getByRole('status').filter({ hasText: 'Shift times now use UTC.' })
+  await expect(notice).toHaveCount(0)
+  await changeZone(form)
+  await expect(at).toHaveValue('2027-01-01T10:30:00.123456')
+  await expect(input(form, 'Due date')).toHaveValue(values.day)
+  expect(await validate(form)).toEqual({ valid: true, value: values })
+  expect((await historyOf(form)).dirty).toEqual([])
+  await expect(notice).toBeVisible()
+  await expect(notice).not.toHaveAttribute('aria-live', 'off')
 })
 
 test('Reversible draft', async ({ open, page }) => {

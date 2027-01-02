@@ -24,6 +24,8 @@ document.body.append(main)
 const form = main.querySelector('form')
 const outer = form.querySelector('button')
 outer.style.cssFloat = 'right'
+outer.style.minBlockSize = '2.5rem'
+for (const input of form.querySelectorAll('input')) input.style.minBlockSize = '2.5rem'
 form.querySelectorAll('label')[1].style.cssFloat = 'right'
 const picker = main.querySelector('vertique-time-range-picker')
 const state = window.state = {
@@ -411,6 +413,57 @@ test('Popover focus', async ({ host, page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await cancel(page).tap()
   await expect(trigger(page)).toBeFocused()
+})
+
+test('Restored overlap keeps the exact start when the grid supplies the end', async ({ host, page }) => {
+  const start = { from: '2026-11-01T06:30:00.123456Z' }
+  await host.mount({
+    zone: 'America/New_York', clock: '2026-11-02T12:00:00Z',
+    props: { selection: custom(start), resolvedRange: start, timeZones: ['America/New_York'] }
+  })
+  await open(page)
+  await expect(input(page, 'Start time')).toHaveValue('01:30:00.123456')
+  await page.locator('[data-day="2026-11-02"]').click()
+  await apply(page).click()
+  const bounds = { ...start, before: '2026-11-03T05:00:00Z' }
+  expect((await state(page)).changes).toEqual([{ selection: custom(bounds), resolvedRange: bounds }])
+})
+
+test('Restored maximum rejects a microsecond past exclusive midnight', async ({ host, page }) => {
+  const settings = { zone: 'Europe/Helsinki', clock: '2026-03-29T12:00:00Z' }
+  const max = '2026-03-29'
+  const late = { before: '2026-03-29T21:00:00.000001Z' }
+  await host.mount({ ...settings, props: { max, selection: custom(late), resolvedRange: late } })
+  expect.soft(await valid(page), 'Closed picker').toBe(false)
+  await outer(page).click()
+  await open(page)
+  expect.soft(await valid(page), 'Open picker').toBe(false)
+  await apply(page).click()
+  expect(await state(page)).toMatchObject({ changes: [], requests: [] })
+
+  const edge = { before: '2026-03-29T21:00:00Z' }
+  const committed = { selection: custom(edge), resolvedRange: edge }
+  await host.mount({ ...settings, props: { max, ...committed, timeZones: ['Europe/Helsinki', 'Asia/Tokyo'] } })
+  expect(await valid(page)).toBe(true)
+  await updateLocale(page, { timeZone: 'Asia/Tokyo' })
+  expect(await valid(page)).toBe(true)
+  await open(page)
+  await expect(input(page, 'End time')).toHaveValue(/^06:00(:00)?$/)
+  await apply(page).click()
+  expect((await state(page)).changes).toEqual([committed])
+})
+
+test('Replaced time field cannot commit the removed field from an open draft', async ({ host, page }) => {
+  await host.mount()
+  await edit(page)
+  await input(page, 'Start date').fill('2027-01-01')
+  const bounds = { from: '2027-01-02T09:00:00Z' }
+  const selection = { ...custom(bounds), field: updated.key }
+  await set(page, { fields: [updated], selection, resolvedRange: bounds })
+  expect((await state(page)).changes).toEqual([])
+  await open(page)
+  await apply(page).click()
+  expect((await state(page)).changes).toEqual([{ selection, resolvedRange: bounds }])
 })
 
 test('Restore today', async ({ host, page }) => {

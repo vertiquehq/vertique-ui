@@ -218,6 +218,11 @@ export const formsMessages = defineMessages({
     defaultMessage: 'Calendar editing is unavailable in this browser.',
     description: 'Explains why date fields use native or raw ISO input.'
   },
+  changedZone: {
+    id: 'forms.time.changedZone',
+    defaultMessage: 'Time shown in {zone}.',
+    description: 'The date-time field now displays the same instant in a new time zone.'
+  },
   wallTime: {
     id: 'forms.time.wall',
     defaultMessage: 'Enter YYYY-MM-DDTHH:mm in {zone}. Seconds are optional.',

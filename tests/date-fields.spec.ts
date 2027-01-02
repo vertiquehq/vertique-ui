@@ -142,6 +142,38 @@ test('Native submission', async ({ fields, page }) => {
   await scan(page)
 })
 
+test('Synchronous form state follows error, disabled and required changes', async ({ fields, page }) => {
+  await fields.open()
+  expect(await data(page)).toEqual(initial)
+  const states = await page.evaluate(() => {
+    const form = document.forms[0]
+    const day = form.querySelector('vertique-date-field')!
+    const stamp = form.querySelector('vertique-date-time-field')!
+    function change(field: Element, props: Record<string, unknown>) {
+      Object.assign(field, props)
+      return { data: [...new FormData(form)], valid: form.checkValidity() }
+    }
+    return {
+      error: change(day, { error: 'Choose a different day.' }),
+      cleared: change(day, { error: '' }),
+      disabled: change(day, { disabled: true }),
+      enabled: change(day, { disabled: false }),
+      required: change(stamp, { required: true }),
+      optional: change(stamp, { required: false })
+    }
+  })
+  const restored = { data: initial, valid: true }
+  expect(states).toEqual({
+    error: { data: [['at', ''], ['note', '']], valid: false },
+    cleared: restored,
+    disabled: { data: [['at', ''], ['note', '']], valid: true },
+    enabled: restored,
+    required: { data: [['day', '2027-01-02'], ['note', '']], valid: false },
+    optional: restored
+  })
+  expect(await edits(page)).toEqual([])
+})
+
 test('Invalid and reset', async ({ fields, page }) => {
   await fields.open()
   const field = page.locator('vertique-date-field')

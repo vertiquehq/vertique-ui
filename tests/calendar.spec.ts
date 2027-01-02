@@ -126,6 +126,16 @@ for (const width of [320, 760]) {
   })
 }
 
+test('Changed calendar limits exclude the pending range start', async ({ mount, page }) => {
+  await mount({ width: 760, mode: 'range', today: '2027-01-15' })
+  await day(page, '2027-01-15').click()
+  expect(await changes(page)).toEqual([start('2027-01-15')])
+  await page.locator('vertique-calendar').evaluate(el => { Object.assign(el, { min: '2027-01-16' }) })
+  await expect(day(page, '2027-01-15')).toHaveAttribute('aria-disabled', 'true')
+  await day(page, '2027-01-16').click()
+  expect(await changes(page)).toEqual([start('2027-01-15'), start('2027-01-16')])
+})
+
 test('Single date and limits', async ({ mount, page }) => {
   await mount({ width: 760, today: '2027-01-01', min: '2027-01-02', max: jan, disallowed: '2027-01-06', firstDayOfWeek: 1 })
   await focusCalendar(page)

@@ -15,15 +15,27 @@ class DateField extends LitElement implements DateFieldElement {
   static override properties = {
     context: { attribute: false }, name: { reflect: true }, label: {}, help: {}, error: {},
     value: { attribute: false }, defaultValue: { attribute: 'value' },
-    required: { type: Boolean, reflect: true }, disabled: { type: Boolean, reflect: true }
+    required: { type: Boolean, reflect: true }, disabled: { type: Boolean }
   }
   declare context: DateFieldElement['context']
   declare name: string
   declare label: string
   declare help: string
-  declare error: string
-  declare required: boolean
-  declare disabled: boolean
+  private externalError = ''
+  get error() { return this.externalError }
+  set error(value: string) {
+    this.externalError = value
+    if (this.isConnected) this.validate()
+  }
+  private mandatory = false
+  get required() { return this.mandatory }
+  set required(value: boolean) {
+    this.mandatory = value
+    if (this.isConnected) this.validate()
+  }
+
+  get disabled() { return this.hasAttribute('disabled') }
+  set disabled(value: boolean) { this.toggleAttribute('disabled', value) }
   declare defaultValue: string
 
   protected get timed() { return false }
@@ -46,7 +58,7 @@ class DateField extends LitElement implements DateFieldElement {
   constructor() {
     super()
     this.name = this.label = this.help = this.error = this.defaultValue = ''
-    this.required = this.disabled = false
+    this.required = false
   }
 
   get value() { return this.exact }
@@ -68,6 +80,7 @@ class DateField extends LitElement implements DateFieldElement {
   override connectedCallback() {
     super.connectedCallback()
     this.subscribe()
+    this.validate()
     this.requestUpdate()
   }
 
@@ -99,6 +112,7 @@ class DateField extends LitElement implements DateFieldElement {
 
   formDisabledCallback(disabled: boolean) {
     this.formDisabled = disabled
+    this.validate()
     this.requestUpdate()
   }
 

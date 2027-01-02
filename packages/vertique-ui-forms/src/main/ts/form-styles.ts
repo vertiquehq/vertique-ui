@@ -4,6 +4,7 @@ const rules = `
   :host {
     display: block;
   }
+  .form { overflow-wrap: anywhere }
   .form,
   .presentation {
     display: grid;
@@ -68,6 +69,10 @@ const rules = `
   .control > :where(input:not([type='checkbox']), select, textarea) {
     flex: 1 1 14rem;
     min-inline-size: 0;
+  }
+  .control > .widget {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
   .mode {
     flex: 0 1 12rem;

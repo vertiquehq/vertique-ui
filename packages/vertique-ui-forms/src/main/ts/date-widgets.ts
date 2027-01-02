@@ -128,6 +128,9 @@ function editor(timed: boolean): FieldWidget {
         choose.setAttribute('aria-expanded', String(!!calendar))
         if (disabled || display) close()
         else if (calendar && zoneChanged && !partial) calendar.value = input.value.slice(0, 10) || undefined
+        if (timed && zoneChanged && !partial && !raw && value && input.value !== value) {
+          status.textContent = locale.formatMessage(messages.changedZone, { zone })
+        }
       }
 
       update(initial)
