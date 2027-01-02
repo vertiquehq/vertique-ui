@@ -88,6 +88,7 @@ function createStageLocale(initial: Globals): StageLocale {
   real.subscribe(() => listeners.forEach(listener => listener()))
   return {
     get language() { return real.language },
+    get formatLocale() { return real.formatLocale },
     get direction() { return real.direction },
     get timeZone() { return real.timeZone },
     formatMessage: (descriptor, values) => real.formatMessage(stretch(descriptor, stretched), values),

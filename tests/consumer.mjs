@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { specifiers } from './module-specifiers.mjs'
 import { buildFrameworks, checkConsoleBindings } from './frameworks/build.mjs'
 import { checkPortability } from '@vertique/ui-build/portability'
 
@@ -43,13 +44,6 @@ async function files(dir, prefix = '') {
     else found.push(path)
   }
   return found
-}
-
-/** Module specifiers a built file imports, statically or lazily. */
-function specifiers(source) {
-  const found = new Set()
-  for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\bexport\s*\*\s*from\s*)(["'])([^"']+)\1/g)) found.add(match[2])
-  return [...found]
 }
 
 /** The targets an `exports` map points at, flattened. */
@@ -236,7 +230,7 @@ try {
   check(!built.some(file => file.endsWith('.map')), 'The built host ships source maps')
   const bundled = (await Promise.all(built.filter(file => file.endsWith('.js'))
     .map(file => readFile(join(output, file), 'utf8')))).join('\n')
-  check(!/\bfrom\s*["'](?!\.)/.test(bundled), 'The built host still has a bare import to resolve in the browser')
+  check(specifiers(bundled).every(id => id.startsWith('.')), 'The built host still has a bare import to resolve in the browser')
   check(!/\beval\s*\(|new Function\s*\(/.test(bundled), 'The built host uses eval or new Function, which a strict policy refuses')
 
   // 5. Install the documented development setup outside the runtime consumer's resolution tree.

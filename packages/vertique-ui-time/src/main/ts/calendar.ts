@@ -35,9 +35,18 @@ function daysInMonth(date: Date): number {
   return end.getUTCDate()
 }
 
+// A controlled picker echoes a fresh range object after selection. Keep the live
+// announcement and keyboard cursor when that echo contains the same dates.
+function valueChanged(next: CalendarElement['value'], previous: CalendarElement['value']) {
+  if (next && previous && typeof next === 'object' && typeof previous === 'object') {
+    return next.start !== previous.start || next.end !== previous.end
+  }
+  return next !== previous
+}
+
 class Calendar extends LitElement implements CalendarElement {
   static override properties = {
-    context: { attribute: false }, mode: {}, value: { attribute: false },
+    context: { attribute: false }, mode: {}, value: { attribute: false, hasChanged: valueChanged },
     min: {}, max: {}, today: {}, isDateDisallowed: { attribute: false }, firstDayOfWeek: { attribute: false }
   }
   declare context: CalendarElement['context']
@@ -157,7 +166,7 @@ class Calendar extends LitElement implements CalendarElement {
     if (this.mode === 'single') {
       this.value = day
       type = 'vertique-date-change'
-    } else if (typeof this.value === 'object' && !this.value.end) {
+    } else if (typeof this.value === 'object' && !this.value.end && !this.disallowed(this.value.start)) {
       const first = this.value.start
       this.value = first < day ? { start: first, end: day } : { start: day, end: first }
       type = 'vertique-range-change'
@@ -278,16 +287,16 @@ class Calendar extends LitElement implements CalendarElement {
     button { font-size: 1.375em; background: transparent; border: 1px solid var(--vq-line-strong, currentColor); min-inline-size: 2.5rem }
     [data-day] { height: max(28px, 2.25em); padding: 0; overflow-wrap: anywhere }
     [aria-current] { text-decoration: underline; text-underline-offset: .15em }
-    [aria-selected=true] { background: var(--vq-accent-soft, Highlight); box-shadow: inset 0 -2px var(--vq-accent, currentColor) }
-    [data-edge] { color: var(--vq-on-primary, HighlightText); background: var(--vq-primary, Highlight); font-weight: 700 }
+    [aria-selected=true] { background: var(--vq-accent-soft, light-dark(#e3f0fb, #0d2b47)); box-shadow: inset 0 -2px var(--vq-accent, currentColor) }
+    [data-edge] { color: var(--vq-on-primary, light-dark(#fff, #0a0d10)); background: var(--vq-primary, light-dark(#2470b4, #46a4ec)); font-weight: 700 }
     [aria-disabled], button:disabled { text-decoration: line-through; cursor: not-allowed }
     [data-day]:hover, button:hover { outline: 1px solid currentColor; outline-offset: -2px }
     [data-day]:focus-visible, button:focus-visible { outline: 3px solid currentColor; outline-offset: -3px }
     .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
     @media (forced-colors: active) {
       [aria-selected=true] { outline: 1px solid Highlight; outline-offset: -1px }
-      [data-edge] { border: 2px solid Highlight }
-      [data-day]:focus-visible { outline: 3px dashed ButtonText; outline-offset: -4px }
+      [data-edge] { border: 2px solid CanvasText; background: Canvas; color: CanvasText }
+      [data-day]:focus-visible { outline: 3px dashed CanvasText; outline-offset: -5px }
     }
   `
 }

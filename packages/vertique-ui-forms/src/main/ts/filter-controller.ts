@@ -1,6 +1,7 @@
 import type { FieldIssue } from '@vertique/ui-core'
 import type { FilterBinding, FilterControl, FilterController, FilterOptions, SummaryEntry } from './filter-types.js'
 import { describeProblem, type MessageProblem } from './form-messages.js'
+import { shapeMatches } from './form-draft.js'
 import { createEnv } from './form-model.js'
 import { formsMessages } from './messages.js'
 import { compileSchema } from './schema-compile.js'
@@ -47,6 +48,7 @@ export function createFilterController(options: FilterOptions): FilterController
   function validateAll(values: Readonly<JsonObject>): Feedback[] {
     if (!schema.writable || !schema.root) return [{}]
     try {
+      if (!shapeMatches(schema.root, values)) return [{}]
       const problems = validateValue(schema.root, values)
       for (const validate of options.validators ?? []) problems.push(...validate(values))
       return problems.map(problem => ({ owner: pointers.get(problem.pointer), problem }))

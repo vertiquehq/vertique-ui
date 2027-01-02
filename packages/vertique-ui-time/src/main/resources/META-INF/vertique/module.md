@@ -105,3 +105,35 @@ updates emit neither event. Set `help` for instructions or `error` to block subm
 an external message. Form validation fails on bad input, missing required values or unavailable
 civil time. Invalid and disabled fields are absent from `FormData`. An empty optional field
 submits an empty string.
+
+## Filter an interval
+
+```ts
+import { registerTimeRangePicker } from '@vertique/ui-time'
+
+registerTimeRangePicker()
+const picker = document.createElement('vertique-time-range-picker')
+picker.context = context
+picker.fields = [{ key: 'created', label: 'Created', from: 'createdFrom', before: 'createdBefore' }]
+picker.addEventListener('vertique-time-range-change', ({ detail }) => Object.assign(picker, detail))
+picker.addEventListener('vertique-time-zone-change', ({ detail }) => void context.locale.update(detail))
+bar.append(picker)
+```
+
+Reflect the selection and the effective preview bounds. The control never sends a request.
+Supply multiple fields to switch dimensions, or mount separate pickers to combine filters.
+Use `fixedBounds` keyed by field for permanent constraints. A switch starts at `defaultPreset`
+(`24h` by default). For an unrestricted option set `anyTime` and include any additional
+elapsed choices in `presets`, for example `['24h', { key: '30d', label: 'Last 30 days', minutes: 43200 }, 'custom']`.
+
+Only Custom loads the calendar. A date alone includes the full end day. A typed end time
+is exclusive. Blank sides stay open. Restored instants retain microseconds and their position in
+an overlap until edited. Apply `min` and `max` as inclusive dates, with today as the default maximum.
+One configured zone hides the switch. Update the shared locale to accept a requested zone.
+Without civil time support you can still replay exact bounds and select elapsed windows or Any.
+
+Check `checkValidity()` on outer submission and in capture on the Apply button's pointerdown.
+Prevent submission and light dismissal on failure. Commit or cancel a pending edit first.
+Resolve all staged selections against one fresh listing clock using the same week start and
+constraints. Keep the resolved bounds for paging. Supply `issues` by the field's parameter
+names for inline errors. Escape and Cancel restore focus. Moving outside discards edits.

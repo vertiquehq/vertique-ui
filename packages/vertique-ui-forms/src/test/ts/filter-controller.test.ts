@@ -179,6 +179,56 @@ it('Trusted rules', async () => {
   }
 })
 
+function stateList() {
+  const states = { type: 'array', items: text(), uniqueItems: true }
+  return factory()({
+    context: hostContext(), controls: [field('bar-states', ['states'], ['/states'])],
+    schema: { type: 'object', properties: { states } }
+  })
+}
+
+it.each([2, 200, 201])('Rejects duplicate states in a list of %i items', length => {
+  const controller = stateList()
+  const states = Array.from({ length }, (_, index) => String(index))
+  states[length - 1] = states[0]
+  expect(controller.validate({ states })).toBe(false)
+  expect(controller.summary()).toEqual([expect.objectContaining({ message: expect.stringMatching(/^en .+/) })])
+})
+
+it('Rejects sparse state lists with a localized summary', () => {
+  const controller = stateList()
+  expect(controller.validate({ states: ['open'] })).toBe(true)
+  expect(controller.validate({ states: new Array<string>(1) })).toBe(false)
+  expect(controller.summary()).toEqual([{ message: expect.stringMatching(/^en .+/) }])
+})
+
+it('Enforces the generated form row limit even for distinct states', () => {
+  const controller = stateList()
+  const states = Array.from({ length: forms.LIMITS.arrayItems }, (_, index) => String(index))
+  expect(controller.validate({ states })).toBe(true)
+  expect(controller.validate({ states: [...states, 'extra'] })).toBe(false)
+  expect(controller.summary()).toEqual([{ message: expect.stringMatching(/^en .+/) }])
+})
+
+it.each([
+  ['undeclared root properties', { selection: 'open', PRIVATE: 'secret' }],
+  ['undeclared nested properties', { selection: 'open', range: { from: 'today', PRIVATE: 'secret' } }],
+  ['a malformed nested value', { selection: 'open', range: { from: 123 } }]
+] as const)('Rejects %s with a localized summary', async (_, values) => {
+  const context = hostContext()
+  const range = { type: 'object', properties: { from: text() }, additionalProperties: false }
+  const controller = factory()({
+    context, controls: [field('bar-state', ['state'], ['/selection'])],
+    schema: { ...schema, properties: { ...schema.properties, range }, additionalProperties: false }
+  })
+  expect(controller.validate({ selection: 'open', range: { from: 'today' } })).toBe(true)
+  expect(controller.validate(values)).toBe(false)
+  expect(controller.summary()).toEqual([{ message: expect.stringMatching(/^en .+/) }])
+  await context.locale.update({ languages: ['fi'] })
+  expect(controller.summary()).toEqual([{ message: expect.stringMatching(/^fi .+/) }])
+  expect(JSON.stringify(controller.summary())).not.toMatch(/PRIVATE|secret/)
+})
+
 function locations() {
   return [
     field('bar-range', ['from', 'before'], ['/from', '/before']),

@@ -454,11 +454,11 @@ export function shapeMatches(node: SchemaNode, value: unknown, depth = 0): boole
       })
     }
     case 'array':
-      return (
-        Array.isArray(value) &&
-        value.length <= LIMITS.arrayItems &&
-        value.every(item => shapeMatches(node.item, item, depth + 1))
-      )
+      if (!Array.isArray(value) || value.length > LIMITS.arrayItems) return false
+      for (let i = 0; i < value.length; i++) {
+        if (!Object.hasOwn(value, i) || !shapeMatches(node.item, value[i], depth + 1)) return false
+      }
+      return true
     default:
       return false
   }

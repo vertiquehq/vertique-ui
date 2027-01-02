@@ -1,8 +1,6 @@
-import { scan, timeHost } from './time-host.js'
+import { calendarURL, scan, timeHost } from './time-host.js'
 import { test as base, expect, type Page, type Route } from '@playwright/test'
-import { readFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
-import { classpathRoot, serve } from './hosts.js'
+import { serve } from './hosts.js'
 
 const script = `
 const assets = document.querySelector('meta[name="vertique-ui-assets"]').content
@@ -55,37 +53,50 @@ window.ready = (async () => {
   for (const tag of ['vertique-date-field', 'vertique-date-time-field', 'vertique-calendar']) {
     if (customElements.get(tag)) throw Error('Import registered ' + tag)
   }
+  const date = form.querySelector('vertique-date-field')
+  const stamp = form.querySelector('vertique-date-time-field')
+  function nameFields() {
+    date.name = 'day'
+    stamp.name = 'at'
+  }
+  const detached = mode === 'detached'
+  if (detached) date.remove()
+  const preNamed = detached || mode === 'pre-named' || mode === 'rename-on-upgrade'
+  if (preNamed) nameFields()
   time.registerDateField?.()
   time.registerDateField?.()
   if (customElements.get('vertique-date-time-field')) throw Error('Unexpected date-time registration')
   time.registerDateTimeField?.()
   time.registerDateTimeField?.()
   window.registerCalendar = time.registerCalendar
-  const date = form.querySelector('vertique-date-field')
-  const stamp = form.querySelector('vertique-date-time-field')
+  if (detached) {
+    customElements.upgrade(date)
+    date.name = 'due'
+  }
+  if (!preNamed) nameFields()
   for (const field of [date, stamp]) {
     for (const type of ['input', 'change']) {
       field.addEventListener(type, () => window.edits.push([field.name, type, field.value]))
     }
   }
-  Object.assign(date, { context, name: 'day', label: 'Due date', help: 'Use year, month and day.',
+  Object.assign(date, { context, label: 'Due date', help: 'Use year, month and day.',
     required: true, defaultValue: '2027-01-02', value: '2027-01-02' })
   const value = mode ? '2027-01-01T10:30:00.123456Z' : ''
-  Object.assign(stamp, { context, name: 'at', label: 'Start time', defaultValue: value, value })
+  Object.assign(stamp, { context, label: 'Start time', defaultValue: value, value })
+  if (detached) form.prepend(date)
+  if (mode === 'rename-on-upgrade') {
+    date.name = 'due'
+    stamp.name = ''
+    const snapshot = () => ({
+      names: [date, stamp].map(field => field.getAttribute('name') ?? ''),
+      data: [...new FormData(form)]
+    })
+    window.beforeRender = snapshot()
+    await Promise.all([date.updateComplete, stamp.updateComplete])
+    window.afterRender = snapshot()
+  }
 })()
 `
-
-// Follow the literal dynamic import in the pack. Other hashed chunks may load at startup.
-async function calendarURL(url: string) {
-  const directory = classpathRoot('time')
-  for (const file of await readdir(directory)) {
-    if (!file.endsWith('.js')) continue
-    const source = await readFile(join(directory, file), 'utf8')
-    const chunk = source.match(/import\(\s*['"](\.\/[^'"]+\.js)['"]\s*\)/)?.[1]
-    if (chunk) return new URL(chunk, url + 'vertique-ui/ui-time/').href
-  }
-  throw Error('Missing calendar import in the time pack')
-}
 
 interface Fields {
   open(loader?: string): Promise<void>
@@ -154,6 +165,83 @@ test('Native submission', async ({ fields, page }) => {
   expect((await submissions(page))[1]).toEqual([['at', instant], ['note', '']])
   expect(await edits(page)).toHaveLength(4)
   await scan(page)
+})
+
+test('Names set before registration survive upgrade and remain synchronous', async ({ fields, page }) => {
+  await fields.open('pre-named')
+  const states = await page.evaluate(() => {
+    const form = document.forms[0]
+    const controls = [...form.querySelectorAll('vertique-date-field, vertique-date-time-field')]
+    function snapshot(...names: string[]) {
+      names.forEach((name, index) => Object.assign(controls[index], { name }))
+      return { names: controls.map(field => field.getAttribute('name') ?? ''), data: [...new FormData(form)] }
+    }
+    return [snapshot(), snapshot('due', 'start'), snapshot('', '')]
+  })
+  expect(states).toEqual([
+    { names: ['day', 'at'], data: [['day', '2027-01-02'], ['at', instant], ['note', '']] },
+    { names: ['due', 'start'], data: [['due', '2027-01-02'], ['start', instant], ['note', '']] },
+    { names: ['', ''], data: [['note', '']] }
+  ])
+  expect(await edits(page)).toEqual([])
+})
+
+test('Names changed immediately after upgrade survive the first render', async ({ fields, page }) => {
+  await fields.open('rename-on-upgrade')
+  const expected = { names: ['due', ''], data: [['due', '2027-01-02'], ['note', '']] }
+  expect(await page.evaluate(() => (window as any).beforeRender)).toEqual(expected)
+  expect(await page.evaluate(() => (window as any).afterRender)).toEqual(expected)
+  expect(await edits(page)).toEqual([])
+})
+
+test('Detached upgrade preserves the latest name through connection and reconnection', async ({ fields, page }) => {
+  await fields.open('detached')
+  const field = page.locator('vertique-date-field')
+  for (const reconnect of [false, true]) {
+    if (reconnect) await field.evaluate(el => {
+      el.remove()
+      document.forms[0].prepend(el)
+    })
+    await expect(day(page)).toBeVisible()
+    await expect(field).toHaveAttribute('name', 'due')
+    expect(await data(page)).toEqual([['due', '2027-01-02'], ['at', instant], ['note', '']])
+  }
+})
+
+test('Synchronous form state follows error, disabled and required changes', async ({ fields, page }) => {
+  await fields.open()
+  expect(await data(page)).toEqual(initial)
+  const states = await page.evaluate(() => {
+    const form = document.forms[0]
+    const day = form.querySelector('vertique-date-field')!
+    const stamp = form.querySelector('vertique-date-time-field')!
+    function change(field: Element, props: Record<string, unknown>) {
+      Object.assign(field, props)
+      return { data: [...new FormData(form)], valid: form.checkValidity() }
+    }
+    return {
+      error: change(day, { error: 'Choose a different day.' }),
+      cleared: change(day, { error: '' }),
+      disabled: change(day, { disabled: true }),
+      enabled: change(day, { disabled: false }),
+      required: change(stamp, { required: true }),
+      optional: change(stamp, { required: false }),
+      renamed: change(day, { name: 'appointment' }),
+      unnamed: change(day, { name: '' })
+    }
+  })
+  const restored = { data: initial, valid: true }
+  expect(states).toEqual({
+    error: { data: [['at', ''], ['note', '']], valid: false },
+    cleared: restored,
+    disabled: { data: [['at', ''], ['note', '']], valid: true },
+    enabled: restored,
+    required: { data: [['day', '2027-01-02'], ['note', '']], valid: false },
+    optional: restored,
+    renamed: { data: [['appointment', '2027-01-02'], ['at', ''], ['note', '']], valid: true },
+    unnamed: { data: [['at', ''], ['note', '']], valid: true }
+  })
+  expect(await edits(page)).toEqual([])
 })
 
 test('Invalid and reset', async ({ fields, page }) => {

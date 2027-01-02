@@ -181,6 +181,10 @@ export async function buildPackages({ root, packages, version, elements = {}, na
         for (const chunk of Object.values(bundle)) {
           if (chunk.type !== 'chunk') continue
           for (const id of Object.keys(chunk.modules)) {
+            if ((slug === 'ui-time' || slug === 'ui-forms') &&
+                /node_modules\/(?:temporal-polyfill|@js-temporal\/polyfill|atomico|cally)\//.test(id)) {
+              throw new Error(slug + ': unexpected bundled time dependency ' + id)
+            }
             if (/node_modules\/(?:@formatjs|intl-messageformat)\//.test(id)) {
               throw new Error(slug + ': unexpected bundled ICU dependency ' + id)
             }
