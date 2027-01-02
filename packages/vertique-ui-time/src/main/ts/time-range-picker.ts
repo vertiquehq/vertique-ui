@@ -294,7 +294,9 @@ class TimeRangePicker extends LitElement implements Picker {
         if (exact || !instant) continue
         const local = this.service.wallTime(instant, this.zone)
         const day = side === 'before' && !time ? nextDay(date) : date
-        const expected = (time || '00:00').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+        // A gap changes the local day or clock. Temporal may omit trailing fractional zeros.
+        const clock = time || '00:00'
+        const expected = clock.length === 5 ? clock + ':00' : clock.slice(0, 8)
         if (local && !local.startsWith(day + 'T' + expected)) {
           notices.push(this.message('adjusted', { value: local }))
         }

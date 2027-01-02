@@ -74,8 +74,8 @@ async function focusAndContrast(stage: Locator, id: string) {
       return (high + 0.05) / (low + 0.05)
     }
     return {
-      visible: el.contains(hit) && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
-      focus: ratio(style.outlineColor, parseFloat(style.outlineOffset) < 0 ? bg : backdrop),
+      visible: el.contains(hit) && style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0,
+      focus: ratio(style.outlineColor, Number.parseFloat(style.outlineOffset) < 0 ? bg : backdrop),
       border: ratio(style.borderTopColor, backdrop)
     }
   })

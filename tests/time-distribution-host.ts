@@ -112,7 +112,7 @@ async function npmHost(root: string) {
     const folder = join(root, 'node_modules/@vertique', 'ui-' + slug)
     const archive = join(here, 'target/tarballs', `vertique-ui-${slug}-${version}.tgz`)
     await mkdir(folder, { recursive: true })
-    execFileSync('tar', ['-xzf', archive, '--strip-components', '1', '-C', folder])
+    execFileSync('/usr/bin/tar', ['-xzf', archive, '--strip-components', '1', '-C', folder])
   }
   await symlink(join(here, '../node_modules/lit'), join(root, 'node_modules/lit'), 'dir')
   await writeFile(join(root, 'index.html'), '<!doctype html><html lang="en"><title>Time</title><body><script type="module" src="./app.js"></script></body></html>')
@@ -133,7 +133,7 @@ async function npmHost(root: string) {
 async function jarHost() {
   const jar = await archiveOf('time')
   if (!jar) throw Error('Missing time JAR')
-  const source = execFileSync('unzip', ['-p', jar, 'META-INF/vertique-ui/ui-time/index.js'], { encoding: 'utf8' })
+  const source = execFileSync('/usr/bin/unzip', ['-p', jar, 'META-INF/vertique-ui/ui-time/index.js'], { encoding: 'utf8' })
   const calendar = source.match(/import\(\s*['"]\.\/([^'"]+\.js)['"]\s*\)/)?.[1]
   if (!calendar) throw Error('Missing lazy calendar in time JAR')
   return { host: await javaHost(javaImports + application, 'combined'), calendar }

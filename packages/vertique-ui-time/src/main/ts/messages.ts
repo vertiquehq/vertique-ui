@@ -17,103 +17,103 @@ export const timeMessages = defineMessages({
     id: 'time.picker.7d', defaultMessage: 'Last 7 days',
     description: 'Time range picker 7d choice.'
   },
-  'today': {
+  today: {
     id: 'time.picker.today', defaultMessage: 'Today',
     description: 'Time range picker today choice.'
   },
-  'yesterday': {
+  yesterday: {
     id: 'time.picker.yesterday', defaultMessage: 'Yesterday',
     description: 'Time range picker yesterday choice.'
   },
-  'week': {
+  week: {
     id: 'time.picker.week', defaultMessage: 'This week',
     description: 'Time range picker week choice.'
   },
-  'lastWeek': {
+  lastWeek: {
     id: 'time.picker.lastWeek', defaultMessage: 'Last week',
     description: 'Time range picker lastWeek choice.'
   },
-  'month': {
+  month: {
     id: 'time.picker.month', defaultMessage: 'This month',
     description: 'Time range picker month choice.'
   },
-  'lastMonth': {
+  lastMonth: {
     id: 'time.picker.lastMonth', defaultMessage: 'Last month',
     description: 'Time range picker lastMonth choice.'
   },
-  'year': {
+  year: {
     id: 'time.picker.year', defaultMessage: 'This year',
     description: 'Time range picker year choice.'
   },
-  'any': {
+  any: {
     id: 'time.picker.any', defaultMessage: 'Any time',
     description: 'Time range picker any choice.'
   },
-  'custom': {
+  custom: {
     id: 'time.picker.custom', defaultMessage: 'Custom',
     description: 'Time range picker custom choice.'
   },
-  'title': {
+  title: {
     id: 'time.picker.title', defaultMessage: 'Time range',
     description: 'Time range picker title label or feedback.'
   },
-  'field': {
+  field: {
     id: 'time.picker.field', defaultMessage: 'Time field',
     description: 'Time range picker field label or feedback.'
   },
-  'zone': {
+  zone: {
     id: 'time.picker.zone', defaultMessage: 'Time zone',
     description: 'Time range picker zone label or feedback.'
   },
-  'apply': {
+  apply: {
     id: 'time.picker.apply', defaultMessage: 'Apply',
     description: 'Time range picker apply label or feedback.'
   },
-  'cancel': {
+  cancel: {
     id: 'time.picker.cancel', defaultMessage: 'Cancel',
     description: 'Time range picker cancel label or feedback.'
   },
-  'startDate': {
+  startDate: {
     id: 'time.picker.startDate', defaultMessage: 'Start date',
     description: 'Time range picker startDate label or feedback.'
   },
-  'startTime': {
+  startTime: {
     id: 'time.picker.startTime', defaultMessage: 'Start time',
     description: 'Time range picker startTime label or feedback.'
   },
-  'endDate': {
+  endDate: {
     id: 'time.picker.endDate', defaultMessage: 'End date',
     description: 'Time range picker endDate label or feedback.'
   },
-  'endTime': {
+  endTime: {
     id: 'time.picker.endTime', defaultMessage: 'End time',
     description: 'Time range picker endTime label or feedback.'
   },
-  'hint': {
+  hint: {
     id: 'time.picker.hint', defaultMessage: 'Use YYYY-MM-DD and optional HH:mm with seconds and up to six decimal places. An end date includes that day. An end time is exclusive.',
     description: 'Time range picker hint label or feedback.'
   },
-  'limited': {
+  limited: {
     id: 'time.picker.limited', defaultMessage: 'A fixed restriction limits this range.',
     description: 'Time range picker limited label or feedback.'
   },
-  'since': {
+  since: {
     id: 'time.picker.since', defaultMessage: 'Since {from}',
     description: 'Time range picker since label or feedback.'
   },
-  'before': {
+  before: {
     id: 'time.picker.before', defaultMessage: 'Before {before}',
     description: 'Time range picker before label or feedback.'
   },
-  'interval': {
+  interval: {
     id: 'time.picker.interval', defaultMessage: '{from} to {before} (exclusive)',
     description: 'Time range picker interval label or feedback.'
   },
-  'invalid': {
+  invalid: {
     id: 'time.picker.invalid', defaultMessage: 'Check the dates, time limits and order of the range.',
     description: 'Time range picker invalid label or feedback.'
   },
-  'pending': {
+  pending: {
     id: 'time.picker.pending', defaultMessage: 'Apply or cancel the custom range first.',
     description: 'Time range picker pending label or feedback.'
   },
